@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ComodoPersonelImza.Domain/ComodoPersonelImza.Domain.csproj" />
+    <Project Path="src/ComodoPersonelImza.Application/ComodoPersonelImza.Application.csproj" />
+    <Project Path="src/ComodoPersonelImza.Infrastructure/ComodoPersonelImza.Infrastructure.csproj" />
+    <Project Path="src/ComodoPersonelImza.WebApi/ComodoPersonelImza.WebApi.csproj" />
+  </Folder>
+</Solution>
