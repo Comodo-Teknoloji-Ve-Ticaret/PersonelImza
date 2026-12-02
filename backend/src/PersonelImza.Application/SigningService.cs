@@ -1,0 +1,220 @@
+using Microsoft.EntityFrameworkCore;
+using PersonelImza.Domain;
+
+namespace PersonelImza.Application;
+
+/// <summary>
+/// Personelin SMS'teki linkten açtığı ekran. Kimlik: linkteki gizli anahtar + telefona gelen kod.
+/// Kod doğrulanınca kısa ömürlü bir oturum anahtarı verilir (X-Sign-Session başlığı).
+/// </summary>
+public class SigningService(IAppDbContext db, ITokenService tokens, OtpService otp, SignatureEngine engine, ICurrentUser me, SigningOptions options, TimeProvider time)
+{
+    private DateTime Now => time.GetUtcNow().UtcDateTime;
+
+    private async Task<SigningProcess> LoadAsync(string token, bool includeDocs, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(token) || token.Length is < 20 or > 100) throw new NotFoundException("Link geçersiz.");
+        var hash = tokens.Hash(token);
+        var q = db.SigningProcesses.IgnoreQueryFilters().Include(p => p.Company).Include(p => p.Employee).Where(p => p.TokenHash == hash);
+        if (includeDocs) q = q.Include(p => p.Documents);
+        var p = await q.FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Link geçersiz veya yenilenmiş. İK biriminden güncel linki isteyin.");
+        if (p.Company is not { IsActive: true }) throw new GoneException("Bu link artık kullanılamıyor.");
+        return p;
+    }
+
+    private void EnsureUsable(SigningProcess p, bool allowCompleted = false)
+    {
+        if (p.Status == ProcessStatus.Cancelled) throw new GoneException("Bu evrak süreci iptal edildi.");
+        if (p.LockedAt is not null) throw new GoneException("Çok fazla hatalı deneme nedeniyle link kilitlendi. İK biriminden yeni link isteyin.");
+        if (p.ExpiresAt < Now) throw new GoneException("Linkin süresi doldu. İK biriminden yeni link isteyin.");
+        if (!allowCompleted && p.EmployeeCompletedAt is not null) throw new ConflictException("Evraklarınızı zaten tamamladınız.");
+    }
+
+    private async Task<SigningProcess> SessionAsync(string token, string? session, bool allowCompleted, CancellationToken ct)
+    {
+        var p = await LoadAsync(token, includeDocs: true, ct);
+        EnsureUsable(p, allowCompleted);
+        if (string.IsNullOrEmpty(session) || p.SessionTokenHash is null || p.SessionExpiresAt < Now ||
+            !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.ASCII.GetBytes(tokens.Hash(session)), System.Text.Encoding.ASCII.GetBytes(p.SessionTokenHash)))
+            throw new UnauthorizedException("Oturumunuzun süresi doldu. Telefonunuza gelecek kodla yeniden giriş yapın.");
+        p.SessionExpiresAt = Now.AddMinutes(options.SessionMinutes); // kayan süre
+        return p;
+    }
+
+    private Signer EmployeeSigner(SigningProcess p) =>
+        new(SignerRole.Employee, p.Employee!.FullName, null, p.PhoneSnapshot, engine.NationalIdOf(p.Employee), me.Ip, me.UserAgent);
+
+    // ---------- Giriş ----------
+
+    public async Task<SignIntro> IntroAsync(string token, CancellationToken ct)
+    {
+        var p = await LoadAsync(token, includeDocs: true, ct);
+        if (p.OpenedAt is null && p.Status != ProcessStatus.Cancelled)
+        {
+            p.OpenedAt = Now;
+            if (p.Status == ProcessStatus.Sent) p.Status = ProcessStatus.Opened;
+            db.AuditLogs.Add(new AuditLog { CompanyId = p.CompanyId, CreatedAt = Now, Action = "sign.opened", Entity = "SigningProcess", EntityId = p.Id.ToString(), Ip = me.Ip, Details = Text.Clean(me.UserAgent, 300) });
+            await db.SaveChangesAsync(ct);
+        }
+        return new SignIntro(p.Company!.Name, p.Employee!.FirstName, Phone.Mask(p.PhoneSnapshot), p.Documents.Count, p.Documents.Sum(d => d.PageCount),
+            p.Status, p.ExpiresAt < Now, p.LockedAt is not null, p.ExpiresAt);
+    }
+
+    public async Task<OtpSent> SendAccessCodeAsync(string token, CancellationToken ct)
+    {
+        var p = await LoadAsync(token, includeDocs: false, ct);
+        EnsureUsable(p, allowCompleted: true);
+        return await otp.IssueAsync(p, OtpPurpose.Access, null, p.Company!.ShortName, me.Ip, ct);
+    }
+
+    public async Task<SignSession> VerifyAccessAsync(string token, VerifyRequest req, CancellationToken ct)
+    {
+        var p = await LoadAsync(token, includeDocs: false, ct);
+        EnsureUsable(p, allowCompleted: true);
+        await otp.VerifyAsync(p, OtpPurpose.Access, null, req.Code, ct);
+        var session = tokens.NewToken(32);
+        p.SessionTokenHash = tokens.Hash(session);
+        p.SessionExpiresAt = Now.AddMinutes(options.SessionMinutes);
+        p.VerifiedAt ??= Now;
+        db.AuditLogs.Add(new AuditLog { CompanyId = p.CompanyId, CreatedAt = Now, Action = "sign.verified", Entity = "SigningProcess", EntityId = p.Id.ToString(), Ip = me.Ip, Details = Text.Clean(me.UserAgent, 300) });
+        await db.SaveChangesAsync(ct);
+        return new SignSession(session, options.SessionMinutes * 60);
+    }
+
+    // ---------- Belgeler ----------
+
+    public async Task<SignOverview> OverviewAsync(string token, string? session, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, allowCompleted: true, ct);
+        await db.SaveChangesAsync(ct);
+        var notes = await db.DocumentTemplates.IgnoreQueryFilters().Where(t => p.Documents.Select(d => d.TemplateId).Contains(t.Id))
+            .ToDictionaryAsync(t => t.Id, t => t.LegalNote, ct);
+        var hasPdf = await db.ProcessFiles.AnyAsync(f => f.ProcessId == p.Id, ct);
+        var docs = p.Documents.OrderBy(d => d.Order).Select(d => new SignDocumentDto(d.Id, d.Order, d.Code, d.Title, d.Method, Methods.Label(d.Method),
+            d.RequiresEmployerSignature, d.PageCount, d.EmployeeSignedAt is not null, d.Status, d.EmployeeSignedAt, d.RenderedContent, d.ContentHash,
+            notes.GetValueOrDefault(d.TemplateId))).ToList();
+        return new SignOverview(p.Company!.Name, p.Employee!.FullName, p.PackageName, p.Status, p.EmployeeCompletedAt,
+            p.EmployeeCompletedAt is null && docs.All(d => d.EmployeeDone), hasPdf, docs);
+    }
+
+    public async Task<OtpSent> SendDocumentCodeAsync(string token, string? session, Guid docId, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, false, ct);
+        var d = Doc(p, docId);
+        if (d.Method != SignatureMethod.SmsOtp) throw new BadRequestException("Bu belge SMS koduyla onaylanmaz.");
+        return await otp.IssueAsync(p, OtpPurpose.Document, d, p.Company!.ShortName, me.Ip, ct);
+    }
+
+    /// <summary>"Okudum, onaylıyorum", SMS kodlu onay ve ıslak imzalı belgede okuma beyanı.</summary>
+    public async Task<SignOverview> ApproveAsync(string token, string? session, Guid docId, ApproveRequest req, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, false, ct);
+        var d = Doc(p, docId);
+        if (d.EmployeeSignedAt is not null) throw new ConflictException("Bu belgeyi zaten onayladınız.");
+        if (!req.ReadToEnd) throw new BadRequestException("Onaylamadan önce belgeyi sonuna kadar okuyun.");
+        Guid? otpId = null;
+        switch (d.Method)
+        {
+            case SignatureMethod.Approval:
+            case SignatureMethod.WetSignature:
+                break;
+            case SignatureMethod.SmsOtp:
+                otpId = (await otp.VerifyAsync(p, OtpPurpose.Document, d.Id, req.Code, ct)).Id;
+                break;
+            default:
+                throw new BadRequestException($"Bu belge {Methods.Label(d.Method)} ile imzalanmalı.");
+        }
+        var statement = d.Method == SignatureMethod.WetSignature
+            ? "Bu belgeyi okudum; ıslak imzayla imzalayacağımı biliyorum."
+            : SignatureEngine.EmployeeStatement;
+        engine.RecordEvidence(p, d, EmployeeSigner(p), d.Method == SignatureMethod.WetSignature ? SignatureMethod.Approval : d.Method, statement,
+            scrolled: true, readSeconds: req.ReadSeconds, otpId: otpId);
+        await db.SaveChangesAsync(ct);
+        return await OverviewAsync(token, session, ct);
+    }
+
+    // ---------- Mobil imza ----------
+
+    public async Task<SignRequestStatusDto> StartMobileAsync(string token, string? session, Guid docId, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, false, ct);
+        var d = Doc(p, docId);
+        if (d.Method != SignatureMethod.MobileSignature) throw new BadRequestException("Bu belge mobil imzayla imzalanmaz.");
+        if (d.EmployeeSignedAt is not null) throw new ConflictException("Bu belgeyi zaten imzaladınız.");
+        var req = await engine.StartMobileAsync(p, d, EmployeeSigner(p), p.Company!.Name, ct);
+        return Status(req);
+    }
+
+    public async Task<SignRequestStatusDto> MobileStatusAsync(string token, string? session, Guid docId, Guid requestId, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, false, ct);
+        var d = Doc(p, docId);
+        var req = await db.SignatureRequests.FirstOrDefaultAsync(r => r.Id == requestId && r.ProcessDocumentId == d.Id && r.SignerRole == SignerRole.Employee, ct)
+                  ?? throw new NotFoundException("İmza isteği bulunamadı.");
+        req = await engine.PollMobileAsync(p, d, req, EmployeeSigner(p), p.Company!.Name, ct);
+        return Status(req);
+    }
+
+    // ---------- E-imza ----------
+
+    public async Task<ESignData> ESignDataAsync(string token, string? session, Guid docId, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, false, ct);
+        var d = Doc(p, docId);
+        if (d.Method != SignatureMethod.ESignature) throw new BadRequestException("Bu belge e-imzayla imzalanmaz.");
+        await db.SaveChangesAsync(ct);
+        return new ESignData(Convert.ToBase64String(SignatureEngine.Payload(d, p.Company!.Name)), d.ContentHash, SignatureEngine.PayloadFileName(d));
+    }
+
+    public async Task<SignOverview> SubmitESignAsync(string token, string? session, Guid docId, ESignSubmit req, bool simulate, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, false, ct);
+        var d = Doc(p, docId);
+        if (d.Method != SignatureMethod.ESignature) throw new BadRequestException("Bu belge e-imzayla imzalanmaz.");
+        await engine.SubmitESignAsync(p, d, EmployeeSigner(p), p.Company!.Name, req.SignatureBase64, simulate, ct);
+        return await OverviewAsync(token, session, ct);
+    }
+
+    // ---------- Tamamlama ----------
+
+    public async Task<OtpSent> SendCompleteCodeAsync(string token, string? session, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, false, ct);
+        if (p.Documents.Any(d => d.EmployeeSignedAt is null)) throw new BadRequestException("Önce tüm belgeleri onaylayın.");
+        return await otp.IssueAsync(p, OtpPurpose.Complete, null, p.Company!.ShortName, me.Ip, ct);
+    }
+
+    public async Task<SignOverview> CompleteAsync(string token, string? session, VerifyRequest req, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, false, ct);
+        if (p.Documents.Any(d => d.EmployeeSignedAt is null)) throw new BadRequestException("Önce tüm belgeleri onaylayın.");
+        await otp.VerifyAsync(p, OtpPurpose.Complete, null, req.Code, ct);
+        p.EmployeeCompletedAt = Now;
+        db.AuditLogs.Add(new AuditLog { CompanyId = p.CompanyId, CreatedAt = Now, Action = "sign.employee.completed", Entity = "SigningProcess", EntityId = p.Id.ToString(), Ip = me.Ip });
+        await db.SaveChangesAsync(ct);
+        await engine.TryCompleteAsync(p, ct);
+        await db.SaveChangesAsync(ct);
+        return await OverviewAsync(token, session, ct);
+    }
+
+    public async Task<ProcessFile> PdfAsync(string token, string? session, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, allowCompleted: true, ct);
+        await db.SaveChangesAsync(ct);
+        return await db.ProcessFiles.Where(f => f.ProcessId == p.Id).OrderByDescending(f => f.CreatedAt).FirstOrDefaultAsync(ct)
+               ?? throw new NotFoundException("Belgeleriniz tamamlandığında indirilebilir.");
+    }
+
+    private static ProcessDocument Doc(SigningProcess p, Guid id) =>
+        p.Documents.FirstOrDefault(d => d.Id == id) ?? throw new NotFoundException("Belge bulunamadı.");
+
+    public static SignRequestStatusDto Status(SignatureRequest r) => new(r.Id, r.Status, r.Error, r.Provider == "Simülasyon", r.Status switch
+    {
+        SignatureRequestStatus.Pending => "Telefonunuza operatörünüzden mobil imza onay mesajı gönderildi. Mesajdaki adımları izleyin.",
+        SignatureRequestStatus.Signed => "Belge mobil imzayla imzalandı.",
+        SignatureRequestStatus.Rejected => "İmza isteği telefonda reddedildi.",
+        SignatureRequestStatus.Expired => "İmza isteğinin süresi doldu. Tekrar deneyin.",
+        _ => r.Error ?? "Mobil imza tamamlanamadı.",
+    });
+}

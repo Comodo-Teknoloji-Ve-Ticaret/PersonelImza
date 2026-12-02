@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PersonelImza.Domain/PersonelImza.Domain.csproj" />
+    <Project Path="src/PersonelImza.Application/PersonelImza.Application.csproj" />
+    <Project Path="src/PersonelImza.Infrastructure/PersonelImza.Infrastructure.csproj" />
+    <Project Path="src/PersonelImza.Api/PersonelImza.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PersonelImza.Tests/PersonelImza.Tests.csproj" />
+  </Folder>
+</Solution>
