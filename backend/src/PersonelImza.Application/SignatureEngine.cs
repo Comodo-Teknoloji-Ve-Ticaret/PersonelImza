@@ -20,10 +20,22 @@ public class SignatureEngine(IAppDbContext db, IMobileSignatureGateway mobile, I
     public const string EmployerStatement = "İşveren adına bu belgeyi imzalıyorum.";
 
     /// <summary>İmzalanan veri: şirket, belge kimliği, sürüm, metin özeti ve metnin kendisi. Mobil imza ve e-imza bu baytları imzalar.</summary>
-    public static byte[] Payload(ProcessDocument d, string companyName) =>
+    /// <summary>
+    /// İmzalanan veri. Metin belgede: şirket, belge kimliği, sürüm, metin özeti ve metnin kendisi.
+    /// PDF belgede: personele özel (kimlik bandı basılmış) PDF'in kendisi; imza doğrudan PDF üzerine atılır.
+    /// </summary>
+    public async Task<byte[]> PayloadAsync(ProcessDocument d, string companyName, CancellationToken ct) =>
+        d.Source == DocumentSource.Pdf ? await DocumentPdfAsync(d, ct) : TextPayload(d, companyName);
+
+    public static byte[] TextPayload(ProcessDocument d, string companyName) =>
         Encoding.UTF8.GetBytes($"{companyName}\n{d.Code} v{d.VersionNo} — {d.Title}\nSHA-256: {d.ContentHash}\n\n{d.RenderedContent}");
 
-    public static string PayloadFileName(ProcessDocument d) => $"{d.Code}-v{d.VersionNo}.txt";
+    public static string PayloadFileName(ProcessDocument d) => d.Source == DocumentSource.Pdf ? $"{d.Code}-v{d.VersionNo}.pdf" : $"{d.Code}-v{d.VersionNo}.txt";
+
+    /// <summary>PDF belgenin personele özel donmuş hali.</summary>
+    public async Task<byte[]> DocumentPdfAsync(ProcessDocument d, CancellationToken ct) =>
+        await db.ProcessFiles.Where(f => f.ProcessDocumentId == d.Id && f.Kind == FileKind.DocumentPdf).Select(f => f.Data).FirstOrDefaultAsync(ct)
+        ?? throw new NotFoundException("Belge dosyası bulunamadı.");
 
     // ---------- Delil ve durum ----------
 
@@ -107,13 +119,16 @@ public class SignatureEngine(IAppDbContext db, IMobileSignatureGateway mobile, I
         var employee = p.Employee ?? await db.Employees.IgnoreQueryFilters().FirstAsync(e => e.Id == p.EmployeeId, ct);
         var docIds = p.Documents.Select(d => d.Id).ToList();
         var evidences = await db.SignatureEvidences.Where(e => docIds.Contains(e.ProcessDocumentId)).OrderBy(e => e.CreatedAt).ToListAsync(ct);
+        var files = await db.ProcessFiles.Where(f => f.ProcessId == p.Id && (f.Kind == FileKind.DocumentPdf || f.Kind == FileKind.WetScanPdf))
+            .Select(f => new { f.ProcessDocumentId, f.Kind, f.Data, f.CreatedAt }).ToListAsync(ct);
+        byte[]? FileOf(Guid docId, FileKind kind) => files.Where(f => f.ProcessDocumentId == docId && f.Kind == kind).OrderByDescending(f => f.CreatedAt).Select(f => f.Data).FirstOrDefault();
         var model = new DossierModel(company.Name, company.Address ?? "", employee.FullName, NationalId.Mask(employee.NationalIdLast2), Phone.Mask(p.PhoneSnapshot),
             employee.Position, p.PackageName, p.Id, p.CreatedAt, p.VerifiedAt, p.CompletedAt ?? Now,
             p.Documents.OrderBy(d => d.Order).Select(d => new DossierDocument(d.Code, d.Title, d.VersionNo, Methods.Label(d.Method), d.RenderedContent, d.ContentHash,
                 evidences.Where(e => e.ProcessDocumentId == d.Id).Select(e => new DossierEvidence(e.SignerName,
                     e.SignerRole == SignerRole.Employee ? "Personel" : "İşveren", Methods.Label(e.Method), e.CreatedAt, e.Ip, e.Provider,
                     e.CertificateSubject is null ? null : $"{e.CertificateSubject} (seri {e.CertificateSerial})", e.IsSimulated)).ToList(),
-                d.WetSignatureNote)).ToList());
+                d.WetSignatureNote, FileOf(d.Id, FileKind.DocumentPdf), FileOf(d.Id, FileKind.WetScanPdf))).ToList());
         var bytes = pdf.Dossier(model);
         return new ProcessFile
         {
@@ -137,7 +152,7 @@ public class SignatureEngine(IAppDbContext db, IMobileSignatureGateway mobile, I
         if (await db.SignatureRequests.CountAsync(r => r.ProcessDocumentId == d.Id && r.CreatedAt > Now.AddMinutes(-10), ct) >= 5)
             throw new TooManyException("Bu belge için çok fazla imza isteği gönderildi. 10 dakika sonra tekrar deneyin.");
 
-        var data = Payload(d, companyName);
+        var data = await PayloadAsync(d, companyName, ct);
         var start = await provider.StartAsync(new MobileSignInput(phone, s.NationalId, $"{companyName}: {d.Code} {d.Title}", data), ct);
         var req = new SignatureRequest
         {
@@ -172,7 +187,7 @@ public class SignatureEngine(IAppDbContext db, IMobileSignatureGateway mobile, I
             return req;
         }
         var provider = await mobile.ResolveAsync(ct) ?? throw new ConflictException("Mobil imza sağlayıcısı tanımlı değil.");
-        var data = Payload(d, companyName);
+        var data = await PayloadAsync(d, companyName, ct);
         if (Text.Sha256(data) != req.DataHash) throw new ConflictException("Belge içeriği değişmiş; imza isteği geçersiz.");
         var result = await provider.PollAsync(req.TransactionId, data, ct);
         if (result.Status == SignatureRequestStatus.Pending) return req;
@@ -206,7 +221,7 @@ public class SignatureEngine(IAppDbContext db, IMobileSignatureGateway mobile, I
     public async Task SubmitESignAsync(SigningProcess p, ProcessDocument d, Signer s, string companyName, string? signatureBase64, bool simulate, CancellationToken ct)
     {
         if (IsAlreadySigned(d, s.Role)) throw new ConflictException("Bu belge zaten imzalandı.");
-        var data = Payload(d, companyName);
+        var data = await PayloadAsync(d, companyName, ct);
         byte[] cms;
         if (simulate)
         {

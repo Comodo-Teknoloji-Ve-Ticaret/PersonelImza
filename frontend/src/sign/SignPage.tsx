@@ -6,6 +6,7 @@ import { useParams } from 'react-router-dom'
 import { API_BASE, parseError, request, saveBlob } from '../api/client'
 import type { OtpSent, SignDoc, SignIntro, SignOverview, SignRequestStatus } from '../api/types'
 import { DocumentPreview } from '../app/components/DocumentPreview'
+import { PdfViewer } from '../app/components/PdfViewer'
 import { colors } from '../theme'
 
 type View = 'intro' | 'code' | 'list' | 'doc' | 'finish' | 'done'
@@ -161,6 +162,8 @@ function DocView({ doc, index, total, call, simulation, onBack, onDone }: {
   doc: SignDoc; index: number; total: number; call: Call; simulation: boolean; onBack: () => void; onDone: (o: SignOverview) => void
 }) {
   const [read, setRead] = useState(doc.employeeDone)
+  // PDF'te sayfalar çizilmeden "sonu" ekranda görünür; okuma kontrolü sayfalar çizildikten sonra başlar.
+  const [ready, setReady] = useState(doc.source !== 'Pdf')
   const [agree, setAgree] = useState(false)
   const [code, setCode] = useState('')
   const [otp, setOtp] = useState<OtpSent | null>(null)
@@ -174,11 +177,11 @@ function DocView({ doc, index, total, call, simulation, onBack, onDone }: {
 
   // Metnin sonu ekrana girince "okundu" sayılır.
   useEffect(() => {
-    if (!end.current || read) return
+    if (!end.current || read || !ready) return
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setRead(true) }, { threshold: 1 })
     io.observe(end.current)
     return () => io.disconnect()
-  }, [read])
+  }, [read, ready])
 
   const seconds = () => Math.round((Date.now() - started.current) / 1000)
   const run = async (fn: () => Promise<void>) => { setBusy(true); setError(''); try { await fn() } catch (e) { setError(errText(e)) } finally { setBusy(false) } }
@@ -217,7 +220,11 @@ function DocView({ doc, index, total, call, simulation, onBack, onDone }: {
       <Typography variant="h1" sx={{ fontSize: 22 }}>{doc.title}</Typography>
       <Stack direction="row" spacing={1}><Chip size="small" label={doc.methodLabel} sx={{ bgcolor: strong || doc.method === 'WetSignature' ? colors.legalSoft : colors.sealSoft, color: strong || doc.method === 'WetSignature' ? colors.legal : colors.seal }} /><Chip size="small" label={`${doc.pageCount} sayfa`} variant="outlined" /></Stack>
       {doc.legalNote && <Typography variant="body2" color="text.secondary">{doc.legalNote}</Typography>}
-      <Box sx={{ bgcolor: colors.ground, p: 1.5, borderRadius: 2 }}><DocumentPreview content={doc.content ?? ''} /></Box>
+      <Box sx={{ bgcolor: colors.ground, p: doc.source === 'Pdf' ? 0 : 1.5, borderRadius: 2 }}>
+        {doc.source === 'Pdf'
+          ? <PdfViewer load={() => call<Blob>('GET', `/documents/${doc.id}/file`)} onRendered={() => setReady(true)} />
+          : <DocumentPreview content={doc.content ?? ''} />}
+      </Box>
       <Typography ref={end} variant="caption" sx={{ textAlign: 'center', fontFamily: 'monospace', color: 'text.secondary' }}>— belge sonu · {doc.code} —</Typography>
 
       <Box sx={{ position: 'fixed', left: 0, right: 0, bottom: 0, bgcolor: '#fff', borderTop: `1px solid ${colors.line}`, pb: 'calc(12px + env(safe-area-inset-bottom, 0px))', pt: 1.5, zIndex: 5 }}>

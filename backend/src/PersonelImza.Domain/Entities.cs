@@ -28,7 +28,20 @@ public enum SignatureRequestStatus { Pending, Signed, Rejected, Expired, Failed 
 public enum MessageChannel { Sms, Email }
 public enum MessageStatus { Sent, Failed, Simulated }
 public enum DemoRequestStatus { New, Contacted, Won, Lost }
-public enum FileKind { Dossier }
+public enum FileKind
+{
+    /// <summary>Tamamlanan sürecin onay tutanağı + belgeler.</summary>
+    Dossier,
+    /// <summary>PDF kaynaklı belgenin personele özel (kimlik bandı basılmış), donmuş hali.</summary>
+    DocumentPdf,
+    /// <summary>İK'nın yüklediği ıslak imzalı kâğıt fotoğrafı.</summary>
+    WetPhoto,
+    /// <summary>Islak imza fotoğraflarından üretilen PDF.</summary>
+    WetScanPdf,
+}
+
+/// <summary>Belge metni sistemde mi yazılıyor, yoksa şirket kendi PDF'ini mi yüklüyor.</summary>
+public enum DocumentSource { Text, Pdf }
 
 // ---------- Şirket ve kullanıcılar ----------
 
@@ -120,6 +133,7 @@ public class DocumentTemplate
     public string Title { get; set; } = "";
     public string? Category { get; set; }
     public SignatureMethod Method { get; set; } = SignatureMethod.Approval;
+    public DocumentSource Source { get; set; } = DocumentSource.Text;
     public bool RequiresEmployerSignature { get; set; }
     public string? LegalNote { get; set; }
     public bool IsActive { get; set; } = true;
@@ -138,6 +152,10 @@ public class DocumentVersion
     public int Version { get; set; }
     public string Content { get; set; } = "";
     public string ContentHash { get; set; } = "";
+    /// <summary>PDF kaynaklı belgede yüklenen dosya (metin belgede null).</summary>
+    public byte[]? PdfData { get; set; }
+    public string? PdfFileName { get; set; }
+    public int PageCount { get; set; }
     public DateTime CreatedAt { get; set; }
     public Guid? CreatedById { get; set; }
 }
@@ -210,6 +228,7 @@ public class ProcessDocument
     public string Code { get; set; } = "";
     public string Title { get; set; } = "";
     public SignatureMethod Method { get; set; }
+    public DocumentSource Source { get; set; } = DocumentSource.Text;
     public bool RequiresEmployerSignature { get; set; }
     public string RenderedContent { get; set; } = "";   // Personelin bilgileriyle doldurulmuş, donmuş metin
     public string ContentHash { get; set; } = "";        // SHA-256(RenderedContent)
@@ -291,12 +310,14 @@ public class ProcessFile
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid ProcessId { get; set; }
+    public Guid? ProcessDocumentId { get; set; }
     public FileKind Kind { get; set; }
     public string FileName { get; set; } = "";
     public string ContentType { get; set; } = "application/pdf";
     public byte[] Data { get; set; } = [];
     public string Sha256 { get; set; } = "";
     public DateTime CreatedAt { get; set; }
+    public Guid? CreatedById { get; set; }
 }
 
 // ---------- Kayıtlar ve ayarlar ----------

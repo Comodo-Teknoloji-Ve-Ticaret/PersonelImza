@@ -23,6 +23,16 @@ Yazılı şekil örnekleri: süresi bir yılı aşan belirli süreli iş sözle�
 - Mobil imza ve e-imza belgeleri işveren tarafında da aynı yöntemle imzalanır.
 - Onay ve SMS kodlu onay belgelerinde işveren onayını şifresini yeniden girerek verir.
 
+## 1a. Belge kaynağı: metin veya şirketin kendi PDF'i
+
+- **Metin belge:** Panelde yazılır veya yapıştırılır. `{{ad_soyad}}`, `{{tckn}}` gibi alanlar gönderimde doldurulur.
+- **PDF belge:** Şirket kendi PDF'ini yükler (en fazla 20 MB, 300 sayfa, parolasız).
+  - Gönderimde PDF'in **her sayfasının altına** 16 pt yüksekliğinde bir kimlik bandı basılır: personelin adı soyadı, T.C. kimlik numarası, görevi, işe başlama tarihi, belge kodu, sayfa no ve gönderim tarihi.
+  - Bandın kapladığı en alttaki yaklaşık 0,5 cm'lik şerit boş bırakılmalıdır.
+  - Bu kişiye özel PDF dondurulur (`imza_process_files`, tür `DocumentPdf`) ve SHA-256 özeti alınır.
+  - Personel telefonda aynı PDF'i sayfa sayfa görür. Mobil imza ve e-imza doğrudan bu PDF'in baytları üzerine atılır.
+  - Yeni PDF yüklenince yeni sürüm açılır; gönderilmiş süreçler eski sürümle kalır.
+
 ## 2. Süreç adımları ve durumlar
 
 ```mermaid
@@ -63,6 +73,11 @@ stateDiagram-v2
 6. **Tamamlama**
    - Bütün belgeler `Completed` olunca onay tutanağı ve belgelerden tek bir PDF üretilir (`imza_process_files`) ve SHA-256 özetiyle saklanır.
    - Personele SMS ile bilgi gider; e-posta adresi kayıtlıysa PDF ekte gönderilir.
+
+**Islak imza:** İK, personelin imzaladığı kâğıdın her sayfasının fotoğrafını panelden çeker veya galeriden seçer (en fazla 15 fotoğraf, JPEG/PNG, her biri en fazla 10 MB).
+- Tarayıcı fotoğrafı düz çevirir (EXIF yönü) ve en fazla 2400 piksele küçültür.
+- Fotoğraflar olduğu gibi saklanır (`WetPhoto`). Ayrıca her fotoğraf bir A4 sayfası olacak şekilde tek PDF'e dönüştürülür (`WetScanPdf`).
+- İkisinin özeti delil kaydına yazılır. Islak imzalı PDF, onaylı dosyada ilgili belgenin hemen arkasına eklenir.
 
 ## 3. İmzalanan veri
 

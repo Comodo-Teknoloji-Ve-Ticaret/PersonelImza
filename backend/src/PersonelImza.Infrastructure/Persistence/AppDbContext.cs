@@ -112,6 +112,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
             e.Property(x => x.Category).HasMaxLength(60);
             e.Property(x => x.LegalNote).HasMaxLength(400);
             e.Property(x => x.Method).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Source).HasConversion<string>().HasMaxLength(10);
             e.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
             e.HasQueryFilter(x => x.CompanyId == TenantId);
@@ -121,6 +122,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
             e.ToTable(Prefix + "document_versions");
             e.Property(x => x.Content).HasMaxLength(Max);
             e.Property(x => x.ContentHash).HasMaxLength(64);
+            e.Property(x => x.PdfFileName).HasMaxLength(200);
             e.HasIndex(x => new { x.TemplateId, x.Version }).IsUnique();
             e.HasOne(x => x.Template).WithMany(t => t.Versions).HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -164,6 +166,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
             e.Property(x => x.Title).HasMaxLength(200);
             e.Property(x => x.Method).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Source).HasConversion<string>().HasMaxLength(10);
             e.Property(x => x.RenderedContent).HasMaxLength(Max);
             e.Property(x => x.ContentHash).HasMaxLength(64);
             e.Property(x => x.WetSignatureNote).HasMaxLength(300);
@@ -225,6 +228,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
             e.Property(x => x.ContentType).HasMaxLength(60);
             e.Property(x => x.Sha256).HasMaxLength(64);
             e.HasIndex(x => x.ProcessId);
+            e.HasIndex(x => new { x.ProcessDocumentId, x.Kind });
             e.HasOne<SigningProcess>().WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<MessageLog>(e =>

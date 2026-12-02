@@ -4,7 +4,7 @@ using PersonelImza.Domain;
 namespace PersonelImza.Application;
 
 /// <summary>İK panelinden imza süreçleri: gönderme, takip, hatırlatma, iptal, karşı imza, ıslak imza işaretleme.</summary>
-public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageService messages, SignatureEngine engine, IPasswordHasher hasher,
+public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageService messages, SignatureEngine engine, IPasswordHasher hasher, IPdfService pdf,
     SigningOptions options, AccessGuard guard)
 {
     public async Task<Paged<ProcessListItem>> ListAsync(ProcessStatus? status, string? search, int? page, int? size, CancellationToken ct)
@@ -28,13 +28,17 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
         var docIds = p.Documents.Select(d => d.Id).ToList();
         var evs = await db.SignatureEvidences.Where(e => docIds.Contains(e.ProcessDocumentId)).OrderBy(e => e.CreatedAt).ToListAsync(ct);
         var msgs = await db.MessageLogs.Where(m => m.ProcessId == id).OrderByDescending(m => m.CreatedAt).Take(50).ToListAsync(ct);
-        var hasPdf = await db.ProcessFiles.AnyAsync(f => f.ProcessId == id, ct);
+        var files = await db.ProcessFiles.Where(f => f.ProcessId == id)
+            .Select(f => new { f.Id, f.ProcessDocumentId, f.Kind, f.FileName, f.ContentType, Size = f.Data.Length, f.Sha256, f.CreatedAt }).ToListAsync(ct);
+        var hasPdf = files.Any(f => f.Kind == FileKind.Dossier);
         return new ProcessDetail(p.Id, EmployeeService.ToDto(p.Employee!, p), p.PackageName, p.Status, p.CreatedAt, p.ExpiresAt, p.OpenedAt, p.VerifiedAt,
             p.EmployeeCompletedAt, p.CompletedAt, p.CancelledAt, p.CancelReason, p.ExpiresAt < guard.Now && p.EmployeeCompletedAt == null, p.LockedAt != null,
             p.ReminderCount, hasPdf,
-            p.Documents.OrderBy(d => d.Order).Select(d => new ProcessDocumentDto(d.Id, d.Order, d.Code, d.Title, d.VersionNo, d.Method, d.RequiresEmployerSignature,
+            p.Documents.OrderBy(d => d.Order).Select(d => new ProcessDocumentDto(d.Id, d.Order, d.Code, d.Title, d.VersionNo, d.Method, d.Source, d.RequiresEmployerSignature,
                 d.Status, d.PageCount, d.ContentHash, d.EmployeeSignedAt, d.EmployerSignedAt, d.WetSignatureNote,
-                evs.Where(e => e.ProcessDocumentId == d.Id).Select(ToDto).ToList())).ToList(),
+                evs.Where(e => e.ProcessDocumentId == d.Id).Select(ToDto).ToList(),
+                files.Where(f => f.ProcessDocumentId == d.Id).OrderBy(f => f.CreatedAt)
+                    .Select(f => new FileDto(f.Id, f.Kind, f.FileName, f.ContentType, f.Size, f.Sha256, f.CreatedAt)).ToList())).ToList(),
             msgs.Select(MessageMap.ToDto).ToList());
     }
 
@@ -70,19 +74,41 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
             ExpiresAt = guard.Now.AddDays(company.LinkValidDays),
         };
         var templateIds = items.Select(i => i.TemplateId).ToList();
-        var versions = await db.DocumentVersions.Where(v => templateIds.Contains(v.TemplateId)).ToListAsync(ct);
+        // Yalnız güncel sürümler yüklenir (PDF sürümleri büyük olabilir).
+        var versionKeys = await db.DocumentVersions.Where(v => templateIds.Contains(v.TemplateId)).Select(v => new { v.Id, v.TemplateId, v.Version }).ToListAsync(ct);
+        var currentIds = versionKeys.Where(k => items.Any(i => i.TemplateId == k.TemplateId && i.Template!.CurrentVersion == k.Version)).Select(k => k.Id).ToList();
+        var versions = await db.DocumentVersions.Where(v => currentIds.Contains(v.Id)).ToListAsync(ct);
+        var stampBase = new IdentityStamp(company.Name, employee.FullName, engine.NationalIdOf(employee) ?? "—", employee.Position,
+            employee.StartDate?.ToString("dd.MM.yyyy"), "", TimeZoneInfo.ConvertTimeFromUtc(guard.Now, DocumentService.Turkey).ToString("dd.MM.yyyy"));
         var values = DocumentService.Values(company, employee, guard.Now);
         foreach (var (item, idx) in items.Select((x, i) => (x, i)))
         {
             var t = item.Template!;
             var v = versions.First(x => x.TemplateId == t.Id && x.Version == t.CurrentVersion);
-            var rendered = DocumentText.Render(v.Content, values);
-            process.Documents.Add(new ProcessDocument
+            var doc = new ProcessDocument
             {
                 TemplateId = t.Id, VersionId = v.Id, VersionNo = v.Version, Order = idx, Code = t.Code, Title = t.Title, Method = t.Method,
-                RequiresEmployerSignature = t.RequiresEmployerSignature, RenderedContent = rendered, ContentHash = Text.Sha256(rendered),
-                PageCount = DocumentText.PageCount(rendered),
-            });
+                Source = t.Source, RequiresEmployerSignature = t.RequiresEmployerSignature,
+            };
+            if (t.Source == DocumentSource.Pdf && v.PdfData is { } original)
+            {
+                // Şirketin PDF'i: her sayfaya personelin adı, T.C. kimlik no'su ve görevi basılır; bu hali dondurulur ve imzalanır.
+                var stamped = pdf.StampIdentity(original, stampBase with { DocumentCode = t.Code });
+                doc.ContentHash = Text.Sha256(stamped);
+                doc.PageCount = v.PageCount;
+                db.ProcessFiles.Add(new ProcessFile
+                {
+                    ProcessId = process.Id, ProcessDocumentId = doc.Id, Kind = FileKind.DocumentPdf, FileName = $"{t.Code}-{Slug(employee.FullName)}.pdf",
+                    ContentType = "application/pdf", Data = stamped, Sha256 = doc.ContentHash, CreatedAt = guard.Now, CreatedById = guard.UserId,
+                });
+            }
+            else
+            {
+                doc.RenderedContent = DocumentText.Render(v.Content, values);
+                doc.ContentHash = Text.Sha256(doc.RenderedContent);
+                doc.PageCount = DocumentText.PageCount(doc.RenderedContent);
+            }
+            process.Documents.Add(doc);
         }
         db.SigningProcesses.Add(process);
         guard.Audit("process.created", "SigningProcess", process.Id, $"{employee.FullName}: {package.Name} ({items.Count} belge)");
@@ -133,26 +159,76 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<ProcessDetail> MarkWetSignatureAsync(Guid id, Guid docId, WetSignatureRequest req, CancellationToken ct)
+    public const int MaxPhotos = 15;
+    public const int MaxPhotoBytes = 10 * 1024 * 1024;
+
+    /// <summary>
+    /// Islak imzalı kâğıdın teslim alınması: İK kâğıdın fotoğraflarını yükler. Fotoğraflar olduğu gibi saklanır,
+    /// ayrıca tek PDF'e çevrilir; ikisinin de SHA-256 özeti delil kaydına yazılır.
+    /// </summary>
+    public async Task<ProcessDetail> MarkWetSignatureAsync(Guid id, Guid docId, string? note, IReadOnlyList<UploadedFile> photos, CancellationToken ct)
     {
         guard.RequireRole(UserRole.Owner, UserRole.HrManager);
         var p = await FindAsync(id, ct);
         var d = p.Documents.FirstOrDefault(x => x.Id == docId) ?? throw new NotFoundException("Belge bulunamadı.");
         if (d.Method != SignatureMethod.WetSignature) throw new BadRequestException("Bu belge ıslak imzalı değil.");
         if (d.Status == DocumentStatus.Completed) throw new ConflictException("Bu belge zaten tamamlandı.");
+        if (photos.Count == 0) throw new BadRequestException("Islak imzalı kâğıdın en az bir fotoğrafını yükleyin.");
+        if (photos.Count > MaxPhotos) throw new BadRequestException($"En fazla {MaxPhotos} fotoğraf yüklenebilir.");
+        foreach (var ph in photos)
+        {
+            if (ph.Data.Length > MaxPhotoBytes) throw new BadRequestException($"{ph.FileName}: fotoğraf en fazla 10 MB olabilir.");
+            if (ImageType(ph.Data) is null) throw new BadRequestException($"{ph.FileName}: yalnız JPEG veya PNG fotoğraf yüklenebilir.");
+        }
         var user = await db.Users.FirstAsync(u => u.Id == guard.UserId, ct);
+        var slug = Slug(p.Employee!.FullName);
+        var i = 0;
+        foreach (var ph in photos)
+        {
+            var type = ImageType(ph.Data)!;
+            db.ProcessFiles.Add(new ProcessFile
+            {
+                ProcessId = p.Id, ProcessDocumentId = d.Id, Kind = FileKind.WetPhoto, FileName = $"{d.Code}-{slug}-islak-imza-{++i}.{(type == "image/png" ? "png" : "jpg")}",
+                ContentType = type, Data = ph.Data, Sha256 = Text.Sha256(ph.Data), CreatedAt = guard.Now, CreatedById = guard.UserId,
+            });
+        }
+        var scan = pdf.ImagesToPdf(photos.Select(x => x.Data).ToList(), $"{d.Code} {d.Title} – ıslak imzalı nüsha ({p.Employee.FullName})");
+        var scanHash = Text.Sha256(scan);
+        db.ProcessFiles.Add(new ProcessFile
+        {
+            ProcessId = p.Id, ProcessDocumentId = d.Id, Kind = FileKind.WetScanPdf, FileName = $"{d.Code}-{slug}-islak-imzali.pdf",
+            ContentType = "application/pdf", Data = scan, Sha256 = scanHash, CreatedAt = guard.Now, CreatedById = guard.UserId,
+        });
         d.WetSignatureReceivedAt = guard.Now;
-        d.WetSignatureNote = Text.Required(req.Note, 300, "Not");
+        d.WetSignatureNote = Text.Clean(note, 300) ?? $"{photos.Count} fotoğraf yüklendi.";
         d.EmployerSignedAt ??= guard.Now;
-        d.Status = DocumentStatus.Completed;
         engine.RecordEvidence(p, d, new Signer(SignerRole.Employer, user.FullName, user.Id, null, null, guard.Ip, guard.UserAgent), SignatureMethod.WetSignature,
-            $"Islak imzalı belge teslim alındı: {d.WetSignatureNote}");
+            $"Islak imzalı belge teslim alındı; {photos.Count} fotoğraf, taranmış PDF SHA-256 {scanHash[..16]}…");
         d.Status = DocumentStatus.Completed;
-        guard.Audit("process.wet.received", "SigningProcess", p.Id, $"{d.Code}: {d.WetSignatureNote}");
+        guard.Audit("process.wet.received", "SigningProcess", p.Id, $"{d.Code}: {photos.Count} fotoğraf · {d.WetSignatureNote}");
         await db.SaveChangesAsync(ct);
         await engine.TryCompleteAsync(p, ct);
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
+    }
+
+    /// <summary>Sürece ait bir dosya (personele özel PDF, ıslak imza fotoğrafı veya taraması, onaylı dosya).</summary>
+    public async Task<ProcessFile> FileAsync(Guid id, Guid fileId, CancellationToken ct)
+    {
+        var p = await FindAsync(id, ct);
+        return await db.ProcessFiles.FirstOrDefaultAsync(f => f.Id == fileId && f.ProcessId == p.Id, ct) ?? throw new NotFoundException("Dosya bulunamadı.");
+    }
+
+    private static string? ImageType(byte[] b) =>
+        b.Length > 4 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF ? "image/jpeg"
+        : b.Length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47 ? "image/png"
+        : null;
+
+    private static string Slug(string s)
+    {
+        var map = new Dictionary<char, char> { ['ç'] = 'c', ['ğ'] = 'g', ['ı'] = 'i', ['ö'] = 'o', ['ş'] = 's', ['ü'] = 'u' };
+        var chars = s.ToLowerInvariant().Select(c => map.GetValueOrDefault(c, c)).Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-');
+        return string.Join('-', new string(chars.ToArray()).Split('-', StringSplitOptions.RemoveEmptyEntries));
     }
 
     // ---------- İşveren karşı imzası ----------
@@ -215,7 +291,7 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
     {
         var (p, d, _) = await CountersignContextAsync(id, docId, ct);
         var company = await db.Companies.FirstAsync(c => c.Id == p.CompanyId, ct);
-        return new ESignData(Convert.ToBase64String(SignatureEngine.Payload(d, company.Name)), d.ContentHash, SignatureEngine.PayloadFileName(d));
+        return new ESignData(Convert.ToBase64String(await engine.PayloadAsync(d, company.Name, ct)), d.ContentHash, SignatureEngine.PayloadFileName(d));
     }
 
     public async Task<ProcessDetail> CountersignESignAsync(Guid id, Guid docId, ESignSubmit req, bool simulate, CancellationToken ct)
@@ -234,7 +310,7 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
     public async Task<ProcessFile> PdfAsync(Guid id, CancellationToken ct)
     {
         var p = await FindAsync(id, ct);
-        var file = await db.ProcessFiles.Where(f => f.ProcessId == p.Id).OrderByDescending(f => f.CreatedAt).FirstOrDefaultAsync(ct);
+        var file = await db.ProcessFiles.Where(f => f.ProcessId == p.Id && f.Kind == FileKind.Dossier).OrderByDescending(f => f.CreatedAt).FirstOrDefaultAsync(ct);
         if (file is not null) return file;
         // Tamamlanmamış süreç için o anki durumu gösteren taslak (kaydedilmez).
         return await engine.BuildPdfAsync(p, ct);

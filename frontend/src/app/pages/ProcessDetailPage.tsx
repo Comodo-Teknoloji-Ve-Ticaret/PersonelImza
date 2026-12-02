@@ -4,11 +4,13 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, download, saveBlob } from '../../api/client'
-import type { CreatedProcess, ProcessDetail, ProcessDoc, SetupStatus, SignRequestStatus } from '../../api/types'
+import type { CreatedProcess, FileItem, ProcessDetail, ProcessDoc, SetupStatus, SignRequestStatus } from '../../api/types'
 import { colors } from '../../theme'
 import { useAuth } from '../auth'
 import { Loading } from '../components/Loading'
 import { ConfirmButton, docStatusLabel, dt, errText, MethodChip, methodLabel, PageHeader, StatusChip, useLoad, useNotify } from '../components/ui'
+
+const fileLabel: Record<FileItem['kind'], string> = { Dossier: 'Onaylı dosya', DocumentPdf: 'Personele gönderilen PDF', WetPhoto: 'Fotoğraf', WetScanPdf: 'Islak imzalı PDF' }
 
 export default function ProcessDetailPage() {
   const { id } = useParams()
@@ -89,6 +91,15 @@ export default function ProcessDetailPage() {
                   </Box>
                 ))}
                 {doc.wetSignatureNote && <Alert severity="success">Islak imza teslim alındı: {doc.wetSignatureNote}</Alert>}
+                {doc.files.length > 0 && (
+                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                    {doc.files.map((f) => (
+                      <Button key={f.id} size="small" variant="outlined" onClick={() => download(`/processes/${p.id}/files/${f.id}`, f.fileName).catch((e) => notify(errText(e), 'error'))}>
+                        {fileLabel[f.kind]}{f.kind === 'WetPhoto' ? ` ${doc.files.filter((x) => x.kind === 'WetPhoto').indexOf(f) + 1}` : ''} · {f.size < 1024 * 1024 ? `${Math.max(1, Math.round(f.size / 1024))} KB` : `${(f.size / 1024 / 1024).toFixed(1)} MB`}
+                      </Button>
+                    ))}
+                  </Stack>
+                )}
                 {write && p.status !== 'Cancelled' && (
                   <Stack direction="row" spacing={1}>
                     {doc.requiresEmployerSignature && !doc.employerSignedAt && doc.method !== 'WetSignature' && (
@@ -96,7 +107,7 @@ export default function ProcessDetailPage() {
                         İşveren adına imzala
                       </Button>
                     )}
-                    {doc.method === 'WetSignature' && doc.status !== 'Completed' && <Button variant="outlined" onClick={() => setWet(doc)}>Islak imzalı kâğıdı teslim aldım</Button>}
+                    {doc.method === 'WetSignature' && doc.status !== 'Completed' && <Button variant="outlined" onClick={() => setWet(doc)}>Islak imzalı kâğıdın fotoğrafını yükle</Button>}
                   </Stack>
                 )}
                 {doc.requiresEmployerSignature && !doc.employerSignedAt && write && !user?.canCountersign && <Typography variant="caption" color="text.secondary">İşveren adına imza yetkiniz yok. Şirket sahibi Kullanıcılar sayfasından yetki verebilir.</Typography>}
@@ -169,22 +180,77 @@ function LinkDialog({ link, onClose }: { link: CreatedProcess; onClose: () => vo
   )
 }
 
+/** Telefon fotoğrafını düzeltir (EXIF yönü) ve en fazla 2400 piksele küçültür; sonuç JPEG. */
+async function normalizePhoto(file: File): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    const scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bmp.width * scale)
+    canvas.height = Math.round(bmp.height * scale)
+    canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+    return await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Fotoğraf işlenemedi'))), 'image/jpeg', 0.88))
+  } catch {
+    return file // tarayıcı çözemezse olduğu gibi gönderilir; sunucu JPEG/PNG değilse reddeder
+  }
+}
+
 function WetDialog({ processId, doc, onClose }: { processId: string; doc: ProcessDoc; onClose: (p?: ProcessDetail) => void }) {
   const [note, setNote] = useState('İmzalı nüsha özlük dosyasına konuldu.')
+  const [photos, setPhotos] = useState<{ blob: Blob; url: string }[]>([])
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), [photos])
+  const add = async (files: FileList | null) => {
+    if (!files) return
+    setBusy(true)
+    const next = [...photos]
+    for (const f of Array.from(files)) { const blob = await normalizePhoto(f); next.push({ blob, url: URL.createObjectURL(blob) }) }
+    setPhotos(next.slice(0, 15)); setBusy(false)
+  }
+  const save = async () => {
+    setBusy(true); setError('')
+    try {
+      const form = new FormData()
+      form.append('note', note)
+      photos.forEach((p, i) => form.append('files', p.blob, `sayfa-${i + 1}.jpg`))
+      onClose(await api.post<ProcessDetail>(`/processes/${processId}/documents/${doc.id}/wet`, form))
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
   return (
     <Dialog open onClose={() => onClose()} fullWidth maxWidth="sm">
       <DialogTitle>Islak imza: {doc.title}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
-          <Typography variant="body2" color="text.secondary">Personelin kâğıt üzerinde imzaladığı nüshayı teslim aldığınızı kaydedin. Bu kayıt sizin adınıza delil kaydına eklenir.</Typography>
+          <Typography variant="body2" color="text.secondary">
+            Personelin ıslak imzaladığı kâğıdın her sayfasının fotoğrafını çekin. Fotoğraflar olduğu gibi saklanır ve ayrıca tek PDF'e dönüştürülüp onaylı dosyaya eklenir.
+          </Typography>
+          <Stack direction="row" spacing={1}>
+            <Button variant="contained" component="label" disabled={busy || photos.length >= 15}>Fotoğraf çek
+              <input hidden type="file" accept="image/*" capture="environment" onChange={(e) => { void add(e.target.files); e.target.value = '' }} />
+            </Button>
+            <Button variant="outlined" component="label" disabled={busy || photos.length >= 15}>Galeriden seç
+              <input hidden type="file" accept="image/jpeg,image/png,image/*" multiple onChange={(e) => { void add(e.target.files); e.target.value = '' }} />
+            </Button>
+          </Stack>
+          {photos.length > 0 && (
+            <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))' }}>
+              {photos.map((p, i) => (
+                <Box key={p.url} sx={{ position: 'relative', border: `1px solid ${colors.line}`, borderRadius: 1, overflow: 'hidden' }}>
+                  <Box component="img" src={p.url} alt={`Sayfa ${i + 1}`} sx={{ width: '100%', height: 120, objectFit: 'cover', display: 'block' }} />
+                  <Typography variant="caption" sx={{ position: 'absolute', left: 4, top: 2, bgcolor: 'rgba(255,255,255,.85)', px: 0.5, borderRadius: 0.5 }}>{i + 1}</Typography>
+                  <Button size="small" color="error" onClick={() => setPhotos(photos.filter((_, j) => j !== i))} sx={{ position: 'absolute', right: 0, bottom: 0, minWidth: 0, bgcolor: 'rgba(255,255,255,.9)' }}>Sil</Button>
+                </Box>
+              ))}
+            </Box>
+          )}
           <TextField id="wet-note" label="Not" value={note} onChange={(e) => setNote(e.target.value)} multiline minRows={2} />
           {error && <Alert severity="error">{error}</Alert>}
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={() => onClose()}>Vazgeç</Button>
-        <Button variant="contained" onClick={async () => { try { onClose(await api.post<ProcessDetail>(`/processes/${processId}/documents/${doc.id}/wet`, { note })) } catch (e) { setError(errText(e)) } }}>Kaydet</Button>
+        <Button variant="contained" onClick={save} disabled={busy || photos.length === 0}>{busy ? 'Yükleniyor…' : `Kaydet (${photos.length} fotoğraf)`}</Button>
       </DialogActions>
     </Dialog>
   )

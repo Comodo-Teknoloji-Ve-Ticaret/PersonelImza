@@ -3,7 +3,7 @@
 İşe giriş evraklarını SMS ile gönderilen tek linkle okutup onaylatan, yazılı şekil gereken belgeleri mobil imza veya e-imzayla imzalatan çok şirketli (SaaS) sistem.
 
 - **Tanıtım sitesi:** önceden HTML'e çevrilmiş sayfalar (SEO), yapısal veri (JSON-LD), `sitemap.xml`, `robots.txt`, `llms.txt` (GEO), canlı demo, tasarruf hesaplayıcı, demo talep formu.
-- **İK paneli:** personel, sürümlü belge şablonları, evrak setleri, imza süreçleri, karşı imza, ıslak imza takibi, onay tutanağı PDF, kullanıcılar, denetim kaydı, giden mesajlar.
+- **İK paneli:** personel, sürümlü belge şablonları (metin veya şirketin kendi PDF'i; PDF'in her sayfasına personelin adı ve T.C. kimlik no'su otomatik basılır), ıslak imzalı kâğıdın fotoğrafla yüklenmesi (fotoğraf + PDF), evrak setleri, imza süreçleri, karşı imza, ıslak imza takibi, onay tutanağı PDF, kullanıcılar, denetim kaydı, giden mesajlar.
 - **Personel ekranı:** SMS koduyla giriş, belge belge okuma ve onay, mobil imza / e-imza, son onay, PDF indirme.
 - **Platform yönetimi (Comodo):** müşteri şirketler, demo talepleri, SMS / e-posta / mobil imza entegrasyonları.
 
@@ -84,7 +84,7 @@ Geliştirme ortamında SMS kodları gönderilmez; personel ekranında "Demo orta
 ## Testler
 
 ```bash
-cd backend && dotnet test   # 10 entegrasyon testi
+cd backend && dotnet test   # 11 entegrasyon testi
 
 # Tarayıcıda uçtan uca (Chrome gerekir): API boş geliştirme veritabanıyla 5080'de çalışırken
 cd frontend && npm run build && npx vite preview --port 4173 &

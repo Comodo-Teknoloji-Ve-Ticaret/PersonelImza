@@ -66,7 +66,8 @@ export async function request<T>(method: string, path: string, body?: unknown, r
   const headers: Record<string, string> = { ...CSRF, ...extraHeaders }
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
   let payload: BodyInit | undefined
-  if (body !== undefined) {
+  if (body instanceof FormData) payload = body // tarayıcı multipart sınırını kendisi ekler
+  else if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
     payload = JSON.stringify(body)
   }

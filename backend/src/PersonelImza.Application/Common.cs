@@ -110,15 +110,27 @@ public interface IESignatureService
     byte[] SimulateSign(byte[] content, string signerName, string? nationalId);
 }
 
-public record DossierDocument(string Code, string Title, int VersionNo, string Method, string Content, string ContentHash, IReadOnlyList<DossierEvidence> Evidences, string? WetNote);
+public record DossierDocument(string Code, string Title, int VersionNo, string Method, string Content, string ContentHash, IReadOnlyList<DossierEvidence> Evidences, string? WetNote,
+    byte[]? Pdf = null, byte[]? WetScan = null);
 public record DossierEvidence(string Signer, string Role, string Method, DateTime At, string? Ip, string? Provider, string? Certificate, bool Simulated);
 public record DossierModel(string CompanyName, string CompanyAddress, string EmployeeName, string NationalIdMasked, string Phone, string? Position,
     string PackageName, Guid ProcessId, DateTime SentAt, DateTime? VerifiedAt, DateTime CompletedAt, IReadOnlyList<DossierDocument> Documents);
 
+/// <summary>Personele özel PDF'in her sayfasının altına basılan kimlik bandı.</summary>
+public record IdentityStamp(string CompanyName, string EmployeeName, string NationalId, string? Position, string? StartDate, string DocumentCode, string SentDate);
+
 public interface IPdfService
 {
     byte[] Dossier(DossierModel model);
+    /// <summary>Yüklenen PDF'i doğrular ve sayfa sayısını döner; bozuk, şifreli veya çok büyükse BadRequestException.</summary>
+    int Inspect(byte[] pdf);
+    /// <summary>Her sayfanın altına personel ad soyad, T.C. kimlik no, görev ve sayfa bilgisini basar.</summary>
+    byte[] StampIdentity(byte[] pdf, IdentityStamp stamp);
+    /// <summary>Fotoğrafları (JPEG/PNG) her biri bir A4 sayfa olacak şekilde PDF'e çevirir.</summary>
+    byte[] ImagesToPdf(IReadOnlyList<byte[]> images, string title);
 }
+
+public record UploadedFile(string FileName, string ContentType, byte[] Data);
 
 public record SmsSettings(string Provider, string? User, string? Password, string? Header, string? ApiKey, string? ApiSecret);
 public record SmtpSettings(string? Host, int Port, string? User, string? Password, string? FromEmail, string? FromName);

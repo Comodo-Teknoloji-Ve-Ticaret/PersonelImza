@@ -309,6 +309,11 @@ namespace PersonelImza.Infrastructure.Persistence.Migrations
                     b.Property<bool>("RequiresEmployerSignature")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -346,6 +351,16 @@ namespace PersonelImza.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("CreatedById")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("PageCount")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("PdfData")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("PdfFileName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<Guid>("TemplateId")
                         .HasColumnType("uniqueidentifier");
@@ -609,6 +624,11 @@ namespace PersonelImza.Infrastructure.Persistence.Migrations
                     b.Property<bool>("RequiresEmployerSignature")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -658,6 +678,9 @@ namespace PersonelImza.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte[]>("Data")
                         .IsRequired()
                         .HasColumnType("varbinary(max)");
@@ -672,6 +695,9 @@ namespace PersonelImza.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<Guid?>("ProcessDocumentId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("ProcessId")
                         .HasColumnType("uniqueidentifier");
 
@@ -683,6 +709,8 @@ namespace PersonelImza.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ProcessId");
+
+                    b.HasIndex("ProcessDocumentId", "Kind");
 
                     b.ToTable("imza_process_files", (string)null);
                 });

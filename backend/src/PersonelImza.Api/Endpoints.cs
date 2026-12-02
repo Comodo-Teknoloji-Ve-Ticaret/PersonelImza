@@ -102,6 +102,23 @@ public static class Endpoints
         read.MapGet("/templates/{id:guid}", (Guid id, DocumentService s, CancellationToken ct) => s.GetTemplateAsync(id, ct));
         write.MapPost("/templates", (TemplateRequest req, DocumentService s, CancellationToken ct) => s.CreateTemplateAsync(req, ct));
         write.MapPut("/templates/{id:guid}", (Guid id, TemplateRequest req, DocumentService s, CancellationToken ct) => s.UpdateTemplateAsync(id, req, ct));
+        write.MapPost("/templates/pdf", async (HttpRequest http, DocumentService s, CancellationToken ct) =>
+        {
+            var form = await ReadFormAsync(http, ct);
+            var file = await SingleFileAsync(form, ct);
+            var f = form.Form;
+            var req = new TemplateRequest(f["code"], f["title"], f["category"], Enum.TryParse<SignatureMethod>(f["method"], out var m) ? m : SignatureMethod.Approval,
+                f["requiresEmployerSignature"] == "true", f["legalNote"], f["isActive"] != "false", null);
+            return Results.Ok(await s.CreatePdfTemplateAsync(req, file, ct));
+        }).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxUpload));
+        write.MapPost("/templates/{id:guid}/pdf", async (Guid id, HttpRequest http, DocumentService s, CancellationToken ct) =>
+            Results.Ok(await s.UploadPdfVersionAsync(id, await SingleFileAsync(await ReadFormAsync(http, ct), ct), ct)))
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxUpload));
+        read.MapGet("/templates/{id:guid}/file", async (Guid id, bool? preview, DocumentService s, CancellationToken ct) =>
+        {
+            var (data, name) = await s.PdfFileAsync(id, preview ?? false, ct);
+            return Results.File(data, "application/pdf", name);
+        });
         write.MapPost("/templates/preview", async (PreviewRequest req, DocumentService s, CancellationToken ct) => Results.Ok(new { content = await s.PreviewAsync(req, ct) }));
         api.MapPost("/templates/library", async (DocumentService s, CancellationToken ct) => { await s.InstallLibraryAsync(ct); return Results.NoContent(); }).RequireAuthorization(Policies.CompanyAdmin);
 
@@ -121,8 +138,18 @@ public static class Endpoints
         write.MapPost("/processes", (CreateProcessRequest req, ProcessService s, CancellationToken ct) => s.CreateAsync(req, ct));
         write.MapPost("/processes/{id:guid}/renew", (Guid id, bool? sms, ProcessService s, CancellationToken ct) => s.RenewLinkAsync(id, sms ?? true, ct));
         write.MapPost("/processes/{id:guid}/cancel", async (Guid id, CancelRequest req, ProcessService s, CancellationToken ct) => { await s.CancelAsync(id, req, ct); return Results.NoContent(); });
-        write.MapPost("/processes/{id:guid}/documents/{docId:guid}/wet", (Guid id, Guid docId, WetSignatureRequest req, ProcessService s, CancellationToken ct) =>
-            s.MarkWetSignatureAsync(id, docId, req, ct));
+        write.MapPost("/processes/{id:guid}/documents/{docId:guid}/wet", async (Guid id, Guid docId, HttpRequest http, ProcessService s, CancellationToken ct) =>
+        {
+            var form = await ReadFormAsync(http, ct);
+            var photos = new List<UploadedFile>();
+            foreach (var f in form.Form.Files) photos.Add(await ToUploadAsync(f, ct));
+            return Results.Ok(await s.MarkWetSignatureAsync(id, docId, form.Form["note"], photos, ct));
+        }).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxUpload * 4));
+        read.MapGet("/processes/{id:guid}/files/{fileId:guid}", async (Guid id, Guid fileId, ProcessService s, CancellationToken ct) =>
+        {
+            var f = await s.FileAsync(id, fileId, ct);
+            return Results.File(f.Data, f.ContentType, f.FileName);
+        });
         var cs = write.MapGroup("/processes/{id:guid}/documents/{docId:guid}/countersign");
         cs.MapPost("/approve", (Guid id, Guid docId, CountersignApproval req, ProcessService s, CancellationToken ct) => s.CountersignApproveAsync(id, docId, req, ct));
         cs.MapPost("/mobile", (Guid id, Guid docId, ProcessService s, CancellationToken ct) => s.CountersignMobileStartAsync(id, docId, ct));
@@ -145,6 +172,11 @@ public static class Endpoints
             s.StartMobileAsync(token, Session(h), docId, ct));
         sign.MapGet("/documents/{docId:guid}/mobile/{requestId:guid}", (string token, Guid docId, Guid requestId, HttpContext h, SigningService s, CancellationToken ct) =>
             s.MobileStatusAsync(token, Session(h), docId, requestId, ct));
+        sign.MapGet("/documents/{docId:guid}/file", async (string token, Guid docId, HttpContext h, SigningService s, CancellationToken ct) =>
+        {
+            var (data, name) = await s.DocumentFileAsync(token, Session(h), docId, ct);
+            return Results.File(data, "application/pdf", name);
+        });
         sign.MapGet("/documents/{docId:guid}/esign", (string token, Guid docId, HttpContext h, SigningService s, CancellationToken ct) =>
             s.ESignDataAsync(token, Session(h), docId, ct));
         sign.MapPost("/documents/{docId:guid}/esign", (string token, Guid docId, ESignSubmit req, HttpContext h, SigningService s, CancellationToken ct) =>
@@ -166,6 +198,33 @@ public static class Endpoints
             await s.CreateAsync(req, ct);
             return Results.Accepted();
         }).AllowAnonymous().RequireRateLimiting("lead");
+    }
+
+    private const long MaxUpload = 25L * 1024 * 1024;
+
+    private record FormData(IFormCollection Form);
+
+    /// <summary>
+    /// Çok parçalı form elle okunur (oturum çerezle değil Bearer başlıkla taşındığından CSRF riski yoktur;
+    /// form bağlama otomatik antiforgery istediği için kullanılmaz).
+    /// </summary>
+    private static async Task<FormData> ReadFormAsync(HttpRequest http, CancellationToken ct)
+    {
+        if (!http.HasFormContentType) throw new BadRequestException("Dosya yükleme formu bekleniyor.");
+        return new FormData(await http.ReadFormAsync(ct));
+    }
+
+    private static async Task<UploadedFile> SingleFileAsync(FormData form, CancellationToken ct)
+    {
+        var f = form.Form.Files.GetFile("file") ?? form.Form.Files.FirstOrDefault() ?? throw new BadRequestException("Dosya seçilmedi.");
+        return await ToUploadAsync(f, ct);
+    }
+
+    private static async Task<UploadedFile> ToUploadAsync(IFormFile f, CancellationToken ct)
+    {
+        using var ms = new MemoryStream();
+        await f.CopyToAsync(ms, ct);
+        return new UploadedFile(f.FileName, f.ContentType, ms.ToArray());
     }
 
     private static string? Session(HttpContext h)

@@ -8,6 +8,7 @@ import { useAuth } from '../auth'
 import { Loading } from '../components/Loading'
 import { d, errText, methodLabel, PageHeader, useLoad, useNotify } from '../components/ui'
 import { DocumentPreview } from '../components/DocumentPreview'
+import { PdfViewer } from '../components/PdfViewer'
 
 const methodHelp: Record<Method, string> = {
   Approval: 'SMS ile girişi doğrulanmış personel belgeyi okuyup onaylar. Bilgilendirme belgeleri için.',
@@ -36,8 +37,17 @@ export default function TemplateEditorPage() {
     const t = existing.data
     if (t) setF({ code: t.code, title: t.title, category: t.category ?? '', method: t.method, requiresEmployerSignature: t.requiresEmployerSignature, legalNote: t.legalNote ?? '', isActive: t.isActive, content: t.content })
   }, [existing.data])
+  const isPdf = existing.data?.source === 'Pdf'
+  const uploadVersion = async (file: File) => {
+    setBusy(true); setError('')
+    try {
+      const form = new FormData(); form.append('file', file)
+      const t = await api.post<Template>(`/templates/${id}/pdf`, form)
+      existing.setData(t); notify(`Yeni sürüm yüklendi (sürüm ${t.currentVersion})`)
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
   useEffect(() => {
-    if (tab !== 1) return
+    if (tab !== 1 || isPdf) return
     api.post<{ content: string }>('/templates/preview', { content: f.content }).then((r) => setPreview(r.content)).catch((e) => setPreview(`Önizleme yapılamadı: ${errText(e)}`))
   }, [tab, f.content])
 
@@ -63,6 +73,22 @@ export default function TemplateEditorPage() {
         actions={write && <Button variant="contained" color="secondary" onClick={save} disabled={busy}>Kaydet</Button>} />
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: '1fr 340px' }, alignItems: 'start' }}>
+        {isPdf ? (
+          <Card>
+            <CardContent>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} justifyContent="space-between" alignItems={{ sm: 'center' }} sx={{ mb: 2 }}>
+                <Box>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>{existing.data!.pdfFileName} · {existing.data!.pageCount} sayfa</Typography>
+                  <Typography variant="body2" color="text.secondary">Önizlemede örnek personel bilgileri basılıdır. Gönderimde her personelin kendi adı ve T.C. kimlik numarası basılır.</Typography>
+                </Box>
+                {write && <Button variant="outlined" component="label" disabled={busy}>Yeni sürüm yükle<input hidden type="file" accept="application/pdf,.pdf" onChange={(e) => e.target.files?.[0] && uploadVersion(e.target.files[0])} /></Button>}
+              </Stack>
+              <Box sx={{ bgcolor: colors.ground, p: 1.5, borderRadius: 1 }}>
+                <PdfViewer key={existing.data!.currentVersion} load={() => api.get<Blob>(`/templates/${id}/file?preview=true`)} />
+              </Box>
+            </CardContent>
+          </Card>
+        ) : (
         <Card>
           <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ px: 2, borderBottom: 1, borderColor: 'divider' }}>
             <Tab label="Metin" /><Tab label="Personelin göreceği hali" />
@@ -81,6 +107,7 @@ export default function TemplateEditorPage() {
             ) : <Box sx={{ bgcolor: colors.ground, p: 2, borderRadius: 1 }}><DocumentPreview content={preview} /></Box>}
           </CardContent>
         </Card>
+        )}
         <Stack spacing={2}>
           <Card>
             <CardContent>
@@ -102,7 +129,7 @@ export default function TemplateEditorPage() {
               <CardContent>
                 <Typography variant="subtitle2">Sürüm geçmişi</Typography>
                 {existing.data.versions.map((v) => (
-                  <Typography key={v.version} variant="body2" sx={{ mt: 0.8 }}>Sürüm {v.version} · {d(v.createdAt)} <Typography component="span" variant="caption" sx={{ fontFamily: 'monospace', color: 'text.secondary' }}>{v.contentHash.slice(0, 12)}…</Typography></Typography>
+                  <Typography key={v.version} variant="body2" sx={{ mt: 0.8 }}>Sürüm {v.version} · {d(v.createdAt)}{v.pdfFileName ? ` · ${v.pdfFileName}, ${v.pageCount} s.` : ''} <Typography component="span" variant="caption" sx={{ fontFamily: 'monospace', color: 'text.secondary' }}>{v.contentHash.slice(0, 12)}…</Typography></Typography>
                 ))}
               </CardContent>
             </Card>

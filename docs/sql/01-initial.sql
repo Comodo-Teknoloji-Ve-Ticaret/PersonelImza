@@ -673,3 +673,80 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202174518_PdfBelgeVeIslakImzaFotografi'
+)
+BEGIN
+    ALTER TABLE [imza_process_files] ADD [CreatedById] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202174518_PdfBelgeVeIslakImzaFotografi'
+)
+BEGIN
+    ALTER TABLE [imza_process_files] ADD [ProcessDocumentId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202174518_PdfBelgeVeIslakImzaFotografi'
+)
+BEGIN
+    ALTER TABLE [imza_process_documents] ADD [Source] nvarchar(10) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202174518_PdfBelgeVeIslakImzaFotografi'
+)
+BEGIN
+    ALTER TABLE [imza_document_versions] ADD [PageCount] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202174518_PdfBelgeVeIslakImzaFotografi'
+)
+BEGIN
+    ALTER TABLE [imza_document_versions] ADD [PdfData] varbinary(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202174518_PdfBelgeVeIslakImzaFotografi'
+)
+BEGIN
+    ALTER TABLE [imza_document_versions] ADD [PdfFileName] nvarchar(200) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202174518_PdfBelgeVeIslakImzaFotografi'
+)
+BEGIN
+    ALTER TABLE [imza_document_templates] ADD [Source] nvarchar(10) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202174518_PdfBelgeVeIslakImzaFotografi'
+)
+BEGIN
+    CREATE INDEX [IX_imza_process_files_ProcessDocumentId_Kind] ON [imza_process_files] ([ProcessDocumentId], [Kind]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202174518_PdfBelgeVeIslakImzaFotografi'
+)
+BEGIN
+    INSERT INTO [imza___EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261202174518_PdfBelgeVeIslakImzaFotografi', N'10.0.14');
+END;
+
+COMMIT;
+GO
+

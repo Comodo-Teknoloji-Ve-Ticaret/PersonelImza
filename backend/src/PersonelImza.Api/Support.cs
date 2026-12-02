@@ -38,7 +38,7 @@ public static class SecurityHeaders
         h["Cross-Origin-Opener-Policy"] = "same-origin";
         h["Cross-Origin-Resource-Policy"] = "same-origin";
         h.ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; " +
-                                  "img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; " +
+                                  "img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; " +
                                   "form-action 'self'; frame-ancestors 'none'" + (ctx.Request.IsHttps ? "; upgrade-insecure-requests" : "");
         if (ctx.Request.Path.StartsWithSegments("/api")) h.CacheControl = "no-store";
         return next(ctx);

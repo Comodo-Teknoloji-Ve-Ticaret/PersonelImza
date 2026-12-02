@@ -1,6 +1,9 @@
 export type Role = 'PlatformAdmin' | 'Owner' | 'HrManager' | 'Viewer'
 export type Method = 'Approval' | 'SmsOtp' | 'MobileSignature' | 'ESignature' | 'WetSignature'
 export type ProcessStatus = 'Sent' | 'Opened' | 'InProgress' | 'AwaitingEmployer' | 'Completed' | 'Cancelled'
+export type Source = 'Text' | 'Pdf'
+export type FileKind = 'Dossier' | 'DocumentPdf' | 'WetPhoto' | 'WetScanPdf'
+export interface FileItem { id: string; kind: FileKind; fileName: string; contentType: string; size: number; sha256: string; createdAt: string }
 export type DocStatus = 'Pending' | 'AwaitingEmployer' | 'Completed'
 export type SignReqStatus = 'Pending' | 'Signed' | 'Rejected' | 'Expired' | 'Failed'
 
@@ -23,11 +26,12 @@ export interface Employee {
   lastProcessStatus: ProcessStatus | null; lastProcessId: string | null
 }
 export interface TemplateItem {
-  id: string; code: string; title: string; category: string | null; method: Method; requiresEmployerSignature: boolean; legalNote: string | null
+  id: string; code: string; title: string; category: string | null; method: Method; source: Source; requiresEmployerSignature: boolean; legalNote: string | null
   isActive: boolean; currentVersion: number; pageCount: number; updatedAt: string
 }
-export interface Template extends Omit<TemplateItem, 'pageCount' | 'updatedAt'> {
-  content: string; contentHash: string; versions: { version: number; contentHash: string; createdAt: string }[]
+export interface Template extends Omit<TemplateItem, 'updatedAt'> {
+  content: string; contentHash: string; pdfFileName: string | null
+  versions: { version: number; contentHash: string; pageCount: number; pdfFileName: string | null; createdAt: string }[]
 }
 export interface Package {
   id: string; name: string; description: string | null; isDefault: boolean; isActive: boolean; pageCount: number
@@ -44,8 +48,9 @@ export interface Evidence {
   certificateSubject: string | null; certificateSerial: string | null; certificateIssuer: string | null; isSimulated: boolean
 }
 export interface ProcessDoc {
-  id: string; order: number; code: string; title: string; versionNo: number; method: Method; requiresEmployerSignature: boolean; status: DocStatus
+  id: string; order: number; code: string; title: string; versionNo: number; method: Method; source: Source; requiresEmployerSignature: boolean; status: DocStatus
   pageCount: number; contentHash: string; employeeSignedAt: string | null; employerSignedAt: string | null; wetSignatureNote: string | null; evidences: Evidence[]
+  files: FileItem[]
 }
 export interface Message {
   id: string; channel: 'Sms' | 'Email'; to: string; subject: string | null; body: string; status: 'Sent' | 'Failed' | 'Simulated'; provider: string; error: string | null; createdAt: string
@@ -76,7 +81,7 @@ export interface SignIntro {
 }
 export interface OtpSent { sentTo: string; expiresInSeconds: number; resendInSeconds: number; devCode: string | null }
 export interface SignDoc {
-  id: string; order: number; code: string; title: string; method: Method; methodLabel: string; requiresEmployerSignature: boolean; pageCount: number
+  id: string; order: number; code: string; title: string; method: Method; methodLabel: string; source: Source; requiresEmployerSignature: boolean; pageCount: number
   employeeDone: boolean; status: DocStatus; employeeSignedAt: string | null; content: string | null; contentHash: string; legalNote: string | null
 }
 export interface SignOverview {

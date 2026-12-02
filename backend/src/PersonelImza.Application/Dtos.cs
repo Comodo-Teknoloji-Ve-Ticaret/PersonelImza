@@ -31,11 +31,11 @@ public record EmployeeDto(Guid Id, string FirstName, string LastName, string Ful
 public record EmployeeRequest(string? FirstName, string? LastName, string? NationalId, string? Phone, string? Email, string? Position, string? Department, DateOnly? StartDate);
 
 // ---------- Belgeler ----------
-public record TemplateListItem(Guid Id, string Code, string Title, string? Category, SignatureMethod Method, bool RequiresEmployerSignature,
+public record TemplateListItem(Guid Id, string Code, string Title, string? Category, SignatureMethod Method, DocumentSource Source, bool RequiresEmployerSignature,
     string? LegalNote, bool IsActive, int CurrentVersion, int PageCount, DateTime UpdatedAt);
-public record TemplateDto(Guid Id, string Code, string Title, string? Category, SignatureMethod Method, bool RequiresEmployerSignature,
-    string? LegalNote, bool IsActive, int CurrentVersion, string Content, string ContentHash, IReadOnlyList<VersionInfo> Versions);
-public record VersionInfo(int Version, string ContentHash, DateTime CreatedAt);
+public record TemplateDto(Guid Id, string Code, string Title, string? Category, SignatureMethod Method, DocumentSource Source, bool RequiresEmployerSignature,
+    string? LegalNote, bool IsActive, int CurrentVersion, string Content, string ContentHash, int PageCount, string? PdfFileName, IReadOnlyList<VersionInfo> Versions);
+public record VersionInfo(int Version, string ContentHash, int PageCount, string? PdfFileName, DateTime CreatedAt);
 public record TemplateRequest(string? Code, string? Title, string? Category, SignatureMethod Method, bool RequiresEmployerSignature, string? LegalNote, bool IsActive, string? Content);
 public record FieldInfo(string Key, string Label);
 public record PreviewRequest(string? Content, Guid? EmployeeId);
@@ -50,9 +50,10 @@ public record ProcessListItem(Guid Id, Guid EmployeeId, string EmployeeName, str
 public record ProcessDetail(Guid Id, EmployeeDto Employee, string PackageName, ProcessStatus Status, DateTime CreatedAt, DateTime ExpiresAt, DateTime? OpenedAt,
     DateTime? VerifiedAt, DateTime? EmployeeCompletedAt, DateTime? CompletedAt, DateTime? CancelledAt, string? CancelReason, bool IsExpired, bool IsLocked,
     int ReminderCount, bool HasPdf, IReadOnlyList<ProcessDocumentDto> Documents, IReadOnlyList<MessageDto> Messages);
-public record ProcessDocumentDto(Guid Id, int Order, string Code, string Title, int VersionNo, SignatureMethod Method, bool RequiresEmployerSignature,
+public record ProcessDocumentDto(Guid Id, int Order, string Code, string Title, int VersionNo, SignatureMethod Method, DocumentSource Source, bool RequiresEmployerSignature,
     DocumentStatus Status, int PageCount, string ContentHash, DateTime? EmployeeSignedAt, DateTime? EmployerSignedAt, string? WetSignatureNote,
-    IReadOnlyList<EvidenceDto> Evidences);
+    IReadOnlyList<EvidenceDto> Evidences, IReadOnlyList<FileDto> Files);
+public record FileDto(Guid Id, FileKind Kind, string FileName, string ContentType, int Size, string Sha256, DateTime CreatedAt);
 public record EvidenceDto(Guid Id, SignerRole SignerRole, string SignerName, SignatureMethod Method, DateTime CreatedAt, string? Ip, string? UserAgent,
     string ContentHash, string Statement, bool ScrolledToEnd, int? ReadSeconds, string? Provider, string? ProviderTransactionId,
     string? CertificateSubject, string? CertificateSerial, string? CertificateIssuer, bool IsSimulated);
@@ -74,7 +75,7 @@ public record VerifyRequest(string? Code);
 public record SignSession(string SessionToken, int ExpiresInSeconds);
 public record SignOverview(string CompanyName, string EmployeeName, string PackageName, ProcessStatus Status, DateTime? EmployeeCompletedAt,
     bool CanComplete, bool HasPdf, IReadOnlyList<SignDocumentDto> Documents);
-public record SignDocumentDto(Guid Id, int Order, string Code, string Title, SignatureMethod Method, string MethodLabel, bool RequiresEmployerSignature,
+public record SignDocumentDto(Guid Id, int Order, string Code, string Title, SignatureMethod Method, string MethodLabel, DocumentSource Source, bool RequiresEmployerSignature,
     int PageCount, bool EmployeeDone, DocumentStatus Status, DateTime? EmployeeSignedAt, string? Content, string ContentHash, string? LegalNote);
 public record ApproveRequest(bool ReadToEnd, int? ReadSeconds, string? Code);
 public record MobileSignStartRequest(string? Phone);

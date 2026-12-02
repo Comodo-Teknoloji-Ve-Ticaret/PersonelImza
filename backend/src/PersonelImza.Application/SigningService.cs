@@ -90,9 +90,10 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
         await db.SaveChangesAsync(ct);
         var notes = await db.DocumentTemplates.IgnoreQueryFilters().Where(t => p.Documents.Select(d => d.TemplateId).Contains(t.Id))
             .ToDictionaryAsync(t => t.Id, t => t.LegalNote, ct);
-        var hasPdf = await db.ProcessFiles.AnyAsync(f => f.ProcessId == p.Id, ct);
-        var docs = p.Documents.OrderBy(d => d.Order).Select(d => new SignDocumentDto(d.Id, d.Order, d.Code, d.Title, d.Method, Methods.Label(d.Method),
-            d.RequiresEmployerSignature, d.PageCount, d.EmployeeSignedAt is not null, d.Status, d.EmployeeSignedAt, d.RenderedContent, d.ContentHash,
+        var hasPdf = await db.ProcessFiles.AnyAsync(f => f.ProcessId == p.Id && f.Kind == FileKind.Dossier, ct);
+        var docs = p.Documents.OrderBy(d => d.Order).Select(d => new SignDocumentDto(d.Id, d.Order, d.Code, d.Title, d.Method, Methods.Label(d.Method), d.Source,
+            d.RequiresEmployerSignature, d.PageCount, d.EmployeeSignedAt is not null, d.Status, d.EmployeeSignedAt,
+            d.Source == DocumentSource.Pdf ? null : d.RenderedContent, d.ContentHash,
             notes.GetValueOrDefault(d.TemplateId))).ToList();
         return new SignOverview(p.Company!.Name, p.Employee!.FullName, p.PackageName, p.Status, p.EmployeeCompletedAt,
             p.EmployeeCompletedAt is null && docs.All(d => d.EmployeeDone), hasPdf, docs);
@@ -164,7 +165,7 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
         var d = Doc(p, docId);
         if (d.Method != SignatureMethod.ESignature) throw new BadRequestException("Bu belge e-imzayla imzalanmaz.");
         await db.SaveChangesAsync(ct);
-        return new ESignData(Convert.ToBase64String(SignatureEngine.Payload(d, p.Company!.Name)), d.ContentHash, SignatureEngine.PayloadFileName(d));
+        return new ESignData(Convert.ToBase64String(await engine.PayloadAsync(d, p.Company!.Name, ct)), d.ContentHash, SignatureEngine.PayloadFileName(d));
     }
 
     public async Task<SignOverview> SubmitESignAsync(string token, string? session, Guid docId, ESignSubmit req, bool simulate, CancellationToken ct)
@@ -202,8 +203,18 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
     {
         var p = await SessionAsync(token, session, allowCompleted: true, ct);
         await db.SaveChangesAsync(ct);
-        return await db.ProcessFiles.Where(f => f.ProcessId == p.Id).OrderByDescending(f => f.CreatedAt).FirstOrDefaultAsync(ct)
+        return await db.ProcessFiles.Where(f => f.ProcessId == p.Id && f.Kind == FileKind.Dossier).OrderByDescending(f => f.CreatedAt).FirstOrDefaultAsync(ct)
                ?? throw new NotFoundException("Belgeleriniz tamamlandığında indirilebilir.");
+    }
+
+    /// <summary>PDF belgenin personele özel (adı ve T.C. kimlik no basılmış) hali.</summary>
+    public async Task<(byte[] Data, string FileName)> DocumentFileAsync(string token, string? session, Guid docId, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, allowCompleted: true, ct);
+        await db.SaveChangesAsync(ct);
+        var d = Doc(p, docId);
+        if (d.Source != DocumentSource.Pdf) throw new NotFoundException("Bu belge PDF değil.");
+        return (await engine.DocumentPdfAsync(d, ct), SignatureEngine.PayloadFileName(d));
     }
 
     private static ProcessDocument Doc(SigningProcess p, Guid id) =>
