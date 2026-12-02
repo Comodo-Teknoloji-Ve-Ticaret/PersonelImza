@@ -16,4 +16,4 @@ obj/
 deploy/yayin.ayarlar.json
 deploy/.yayin-onbellek.json
 backend/publish/
-e2e/ekran/
+frontend/e2e/ekran/
