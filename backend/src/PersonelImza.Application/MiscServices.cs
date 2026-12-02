@@ -15,11 +15,11 @@ public class DashboardService(IAppDbContext db, AccessGuard guard)
         var processes = db.SigningProcesses.Where(p => p.CompanyId == cid);
 
         var employees = await db.Employees.CountAsync(e => e.CompanyId == cid && !e.IsArchived, ct);
-        var active = await processes.CountAsync(p => p.CompletedAt == null && p.CancelledAt == null && p.ExpiresAt > now, ct);
+        var active = await processes.CountAsync(p => p.EmployeeCompletedAt == null && p.CancelledAt == null && p.ExpiresAt > now, ct);
         var awaitingEmployer = await processes.CountAsync(p => p.Status == ProcessStatus.AwaitingEmployer, ct);
         var completedMonth = await processes.CountAsync(p => p.CompletedAt >= monthStart, ct);
         var pages = await db.ProcessDocuments.Where(d => d.Process!.CompanyId == cid && d.EmployeeSignedAt != null).SumAsync(d => (int?)d.PageCount, ct) ?? 0;
-        var expiring = await processes.CountAsync(p => p.CompletedAt == null && p.CancelledAt == null && p.ExpiresAt > now && p.ExpiresAt < now.AddDays(2), ct);
+        var expiring = await processes.CountAsync(p => p.EmployeeCompletedAt == null && p.CancelledAt == null && p.ExpiresAt > now && p.ExpiresAt < now.AddDays(2), ct);
         var recent = await processes.OrderByDescending(p => p.CreatedAt).Take(8).Include(p => p.Employee).Include(p => p.Documents).ToListAsync(ct);
         var series = await processes.Where(p => p.CreatedAt >= since || p.CompletedAt >= since).Select(p => new { p.CreatedAt, p.CompletedAt }).ToListAsync(ct);
         var days = Enumerable.Range(0, 30).Select(i => DateOnly.FromDateTime(since.AddDays(i)))

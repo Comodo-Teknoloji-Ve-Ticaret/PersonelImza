@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sunucudaki /api klasörüne web.config adıyla konur. GERÇEK DEĞERLER YALNIZ SUNUCUDA durur, repoya girmez. -->
+<configuration>
+  <location path="." inheritInChildApplications="false">
+    <system.webServer>
+      <handlers><add name="aspNetCore" path="*" verb="*" modules="AspNetCoreModuleV2" resourceType="Unspecified" /></handlers>
+      <aspNetCore processPath=".\PersonelImza.Api.exe" stdoutLogEnabled="false" stdoutLogFile=".\logs\stdout" hostingModel="inprocess">
+        <environmentVariables>
+          <environmentVariable name="ASPNETCORE_ENVIRONMENT" value="Production" />
+          <environmentVariable name="ConnectionStrings__Db" value="Server=...;Database=...;User Id=...;Password=...;TrustServerCertificate=True" />
+          <environmentVariable name="Jwt__Key" value="EN-AZ-48-KARAKTER-RASTGELE-DEGER" />
+          <environmentVariable name="Security__PiiKey" value="EN-AZ-32-KARAKTER-RASTGELE-DEGER-ASLA-DEGISTIRMEYIN" />
+          <environmentVariable name="Signing__PublicBaseUrl" value="https://personelimza.com.tr" />
+          <environmentVariable name="Signing__AllowSimulation" value="false" />
+          <environmentVariable name="ESign__TrustedRootsPath" value="C:\...\eshs-kokleri" />
+          <environmentVariable name="Seed__AdminEmail" value="admin@..." />
+          <environmentVariable name="Seed__AdminPassword" value="ILK-GIRISTE-DEGISTIRILECEK-GUCLU-SIFRE" />
+          <environmentVariable name="Proxy__Trusted" value="false" />
+        </environmentVariables>
+      </aspNetCore>
+      <security><requestFiltering><requestLimits maxAllowedContentLength="2097152" /></requestFiltering></security>
+    </system.webServer>
+  </location>
+</configuration>
