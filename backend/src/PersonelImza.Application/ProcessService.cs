@@ -35,7 +35,7 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
             p.EmployeeCompletedAt, p.CompletedAt, p.CancelledAt, p.CancelReason, p.ExpiresAt < guard.Now && p.EmployeeCompletedAt == null, p.LockedAt != null,
             p.ReminderCount, hasPdf,
             p.Documents.OrderBy(d => d.Order).Select(d => new ProcessDocumentDto(d.Id, d.Order, d.Code, d.Title, d.VersionNo, d.Method, d.Source, d.RequiresEmployerSignature,
-                d.Status, d.PageCount, d.ContentHash, d.EmployeeSignedAt, d.EmployerSignedAt, d.WetSignatureNote,
+                d.Status, d.PageCount, d.ContentHash, d.EmployeeSignedAt, d.EmployerSignedAt, d.WetSignatureNote, d.RejectedAt, d.RejectReason,
                 evs.Where(e => e.ProcessDocumentId == d.Id).Select(ToDto).ToList(),
                 files.Where(f => f.ProcessDocumentId == d.Id).OrderBy(f => f.CreatedAt)
                     .Select(f => new FileDto(f.Id, f.Kind, f.FileName, f.ContentType, f.Size, f.Sha256, f.CreatedAt)).ToList())).ToList(),
@@ -120,6 +120,34 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
             await messages.SendEmailAsync(new OutgoingEmail(company.Id, process.Id, email, $"{company.Name} – işe giriş evraklarınız",
                 $"Merhaba {employee.FirstName},\n\n{company.Name} işe giriş evraklarınızı online onaylamanız için hazırladı.\n\n{link}\n\nLink {company.LinkValidDays} gün geçerlidir. Giriş için telefonunuza SMS ile kod gönderilecektir."), ct);
         return new CreatedProcess(process.Id, link, sms is null ? null : MessageMap.ToDto(sms));
+    }
+
+    /// <summary>Aynı evrak setini birden çok personele gönderir; her personel için sonuç ayrı döner (biri hata verse diğerleri devam eder).</summary>
+    public async Task<IReadOnlyList<BulkProcessResult>> BulkCreateAsync(BulkProcessRequest req, CancellationToken ct)
+    {
+        guard.RequireRole(UserRole.Owner, UserRole.HrManager);
+        var ids = (req.EmployeeIds ?? []).Distinct().ToList();
+        if (ids.Count == 0) throw new BadRequestException("En az bir personel seçin.");
+        if (ids.Count > 200) throw new BadRequestException("Tek seferde en fazla 200 personele gönderilebilir.");
+        var names = await db.Employees.Where(e => ids.Contains(e.Id) && e.CompanyId == guard.CompanyId)
+            .Select(e => new { e.Id, Name = e.FirstName + " " + e.LastName }).ToDictionaryAsync(e => e.Id, e => e.Name, ct);
+        var results = new List<BulkProcessResult>();
+        foreach (var id in ids)
+        {
+            var name = names.GetValueOrDefault(id, "Bilinmeyen personel");
+            try
+            {
+                var r = await CreateAsync(new CreateProcessRequest(id, req.PackageId, req.SendSms, req.SendEmail), ct);
+                results.Add(new BulkProcessResult(id, name, true, r.Id, r.Sms is { Status: MessageStatus.Failed } ? "Süreç açıldı ama SMS gönderilemedi" : null));
+            }
+            catch (AppException ex)
+            {
+                results.Add(new BulkProcessResult(id, name, false, null, ex.Message));
+            }
+        }
+        guard.Audit("process.bulk", "SigningProcess", null, $"{results.Count(r => r.Success)}/{results.Count} personele gönderildi");
+        await db.SaveChangesAsync(ct);
+        return results;
     }
 
     /// <summary>Yeni link üretir (eskisi geçersiz olur), süreyi uzatır, kilidi açar ve SMS gönderir.</summary>
@@ -336,7 +364,7 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
             .FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == guard.CompanyId, ct) ?? throw new NotFoundException("Süreç bulunamadı.");
 
     public static EvidenceDto ToDto(SignatureEvidence e) => new(e.Id, e.SignerRole, e.SignerName, e.Method, e.CreatedAt, e.Ip, e.UserAgent, e.ContentHash,
-        e.Statement, e.ScrolledToEnd, e.ReadSeconds, e.Provider, e.ProviderTransactionId, e.CertificateSubject, e.CertificateSerial, e.CertificateIssuer, e.IsSimulated);
+        e.Statement, e.ScrolledToEnd, e.ReadSeconds, e.Provider, e.ProviderTransactionId, e.CertificateSubject, e.CertificateSerial, e.CertificateIssuer, e.IsSimulated, e.IsRejection);
 }
 
 public static class MessageMap

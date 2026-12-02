@@ -92,6 +92,15 @@ public static class Endpoints
         read.MapGet("/employees", (EmployeeService s, string? search, bool? archived, int? page, int? pageSize, CancellationToken ct) =>
             s.ListAsync(search, archived ?? false, page, pageSize, ct));
         read.MapGet("/employees/{id:guid}", (Guid id, EmployeeService s, CancellationToken ct) => s.GetAsync(id, ct));
+        write.MapGet("/employees/import/template", (EmployeeImportService s) =>
+            Results.File(s.Template(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "personel-yukleme-sablonu.xlsx"));
+        write.MapPost("/employees/import", async (HttpRequest http, bool? dryRun, EmployeeImportService s, CancellationToken ct) =>
+            Results.Ok(await s.ImportAsync(await SingleFileAsync(await ReadFormAsync(http, ct), ct), dryRun ?? true, ct)))
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxUpload));
+        read.MapGet("/reports", (DateOnly? from, DateOnly? to, ReportService s, CancellationToken ct) => s.GetAsync(from, to, ct));
+        read.MapGet("/reports/export", async (DateOnly? from, DateOnly? to, ReportService s, IExcelService excel, CancellationToken ct) =>
+            Results.File(excel.ProcessReport(await s.GetAsync(from, to, ct)), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"personel-imza-rapor-{DateTime.UtcNow:yyyyMMdd}.xlsx"));
         write.MapPost("/employees", (EmployeeRequest req, EmployeeService s, CancellationToken ct) => s.CreateAsync(req, ct));
         write.MapPut("/employees/{id:guid}", (Guid id, EmployeeRequest req, EmployeeService s, CancellationToken ct) => s.UpdateAsync(id, req, ct));
         write.MapPost("/employees/{id:guid}/archive", async (Guid id, EmployeeService s, CancellationToken ct) => { await s.SetArchivedAsync(id, true, ct); return Results.NoContent(); });
@@ -135,6 +144,7 @@ public static class Endpoints
             var f = await s.PdfAsync(id, ct);
             return Results.File(f.Data, f.ContentType, f.FileName);
         });
+        write.MapPost("/processes/bulk", (BulkProcessRequest req, ProcessService s, CancellationToken ct) => s.BulkCreateAsync(req, ct));
         write.MapPost("/processes", (CreateProcessRequest req, ProcessService s, CancellationToken ct) => s.CreateAsync(req, ct));
         write.MapPost("/processes/{id:guid}/renew", (Guid id, bool? sms, ProcessService s, CancellationToken ct) => s.RenewLinkAsync(id, sms ?? true, ct));
         write.MapPost("/processes/{id:guid}/cancel", async (Guid id, CancelRequest req, ProcessService s, CancellationToken ct) => { await s.CancelAsync(id, req, ct); return Results.NoContent(); });
@@ -168,6 +178,8 @@ public static class Endpoints
             s.SendDocumentCodeAsync(token, Session(h), docId, ct)).RequireRateLimiting("otp");
         sign.MapPost("/documents/{docId:guid}/approve", (string token, Guid docId, ApproveRequest req, HttpContext h, SigningService s, CancellationToken ct) =>
             s.ApproveAsync(token, Session(h), docId, req, ct));
+        sign.MapPost("/documents/{docId:guid}/reject", (string token, Guid docId, RejectRequest req, HttpContext h, SigningService s, CancellationToken ct) =>
+            s.RejectAsync(token, Session(h), docId, req, ct));
         sign.MapPost("/documents/{docId:guid}/mobile", (string token, Guid docId, HttpContext h, SigningService s, CancellationToken ct) =>
             s.StartMobileAsync(token, Session(h), docId, ct));
         sign.MapGet("/documents/{docId:guid}/mobile/{requestId:guid}", (string token, Guid docId, Guid requestId, HttpContext h, SigningService s, CancellationToken ct) =>

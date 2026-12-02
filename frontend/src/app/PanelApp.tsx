@@ -13,6 +13,7 @@ import ApartmentIcon from '@mui/icons-material/ApartmentOutlined'
 import LeadIcon from '@mui/icons-material/CampaignOutlined'
 import SettingsIcon from '@mui/icons-material/SettingsOutlined'
 import AccountIcon from '@mui/icons-material/AccountCircleOutlined'
+import ReportIcon from '@mui/icons-material/AssessmentOutlined'
 import { lazy, Suspense, useEffect, useState, type ReactElement } from 'react'
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { Role } from '../api/types'
@@ -32,6 +33,7 @@ const PackagesPage = lazy(() => import('./pages/PackagesPage'))
 const UsersPage = lazy(() => import('./pages/UsersPage'))
 const CompanyPage = lazy(() => import('./pages/CompanyPage'))
 const AuditPage = lazy(() => import('./pages/AuditPage'))
+const ReportsPage = lazy(() => import('./pages/ReportsPage'))
 const MessagesPage = lazy(() => import('./pages/MessagesPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const CompaniesPage = lazy(() => import('./platform/CompaniesPage'))
@@ -62,6 +64,7 @@ export default function PanelApp() {
             <Route path="belgeler/:id" element={<Company><TemplateEditorPage /></Company>} />
             <Route path="setler" element={<Company><PackagesPage /></Company>} />
             <Route path="kullanicilar" element={<Company roles={['Owner', 'PlatformAdmin']}><UsersPage /></Company>} />
+            <Route path="raporlar" element={<Company><ReportsPage /></Company>} />
             <Route path="sirket" element={<Company><CompanyPage /></Company>} />
             <Route path="kayitlar" element={<Company roles={['Owner', 'PlatformAdmin']}><AuditPage /></Company>} />
             <Route path="mesajlar" element={<Company roles={['Owner', 'HrManager', 'Viewer', 'PlatformAdmin']}><MessagesPage /></Company>} />
@@ -110,6 +113,7 @@ const company: NavItem[] = [
   { to: '/panel/personel', label: 'Personel', icon: <PeopleIcon />, roles: ['Owner', 'HrManager', 'Viewer'] },
   { to: '/panel/belgeler', label: 'Belgeler', icon: <DescriptionIcon />, roles: ['Owner', 'HrManager', 'Viewer'] },
   { to: '/panel/setler', label: 'Evrak setleri', icon: <FolderIcon />, roles: ['Owner', 'HrManager', 'Viewer'] },
+  { to: '/panel/raporlar', label: 'Raporlar', icon: <ReportIcon />, roles: ['Owner', 'HrManager', 'Viewer'] },
 ]
 const admin: NavItem[] = [
   { to: '/panel/kullanicilar', label: 'Kullanıcılar', icon: <AdminIcon />, roles: ['Owner', 'PlatformAdmin'] },

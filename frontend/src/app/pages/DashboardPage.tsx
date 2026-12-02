@@ -31,6 +31,7 @@ export default function DashboardPage() {
           {setup.data.mobileSignConfigured ? '' : 'mobil imza '}simülasyonla çalışıyor. Simüle edilen imzaların hukuki geçerliliği yoktur.
         </Alert>
       )}
+      {data.rejected > 0 && <Alert severity="error" sx={{ mb: 3 }} action={<Button color="inherit" size="small" onClick={() => nav('/panel/surecler?durum=Rejected')}>Gör</Button>}>{data.rejected} personel bazı belgeleri onaylamadı. Gerekçeleri görüp personelle iletişime geçin.</Alert>}
       {data.expiringSoon > 0 && <Alert severity="warning" sx={{ mb: 3 }}>{data.expiringSoon} sürecin linki 2 gün içinde doluyor. Gerekirse yeni link gönderin.</Alert>}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(4, 1fr)' }, mb: 3 }}>
         {tiles.map(([t, v, s, to]) => (

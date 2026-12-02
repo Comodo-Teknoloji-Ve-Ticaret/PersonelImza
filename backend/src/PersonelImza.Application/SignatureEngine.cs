@@ -73,6 +73,11 @@ public class SignatureEngine(IAppDbContext db, IMobileSignatureGateway mobile, I
         if (s.Role == SignerRole.Employee)
         {
             d.EmployeeSignedAt = Now;
+            // Daha önce reddedilmişse personel fikrini değiştirdi; ret kaydı delil olarak kalır.
+            d.RejectedAt = null;
+            d.RejectReason = null;
+            if (d.Status == DocumentStatus.Rejected) d.Status = DocumentStatus.Pending;
+            if (p.Status == ProcessStatus.Rejected && p.Documents.All(x => x.Id == d.Id || x.Status != DocumentStatus.Rejected)) p.Status = ProcessStatus.InProgress;
             // Islak imzalı belge, İK imzalı kâğıdı aldığını işaretleyene kadar bekler.
             if (d.Method != SignatureMethod.WetSignature)
                 d.Status = d.RequiresEmployerSignature && d.EmployerSignedAt is null ? DocumentStatus.AwaitingEmployer : DocumentStatus.Completed;

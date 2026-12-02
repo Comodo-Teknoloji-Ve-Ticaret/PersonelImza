@@ -104,6 +104,9 @@ namespace PersonelImza.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("AutoReminders")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -616,6 +619,13 @@ namespace PersonelImza.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProcessId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("RenderedContent")
                         .IsRequired()
                         .HasMaxLength(1000000)
@@ -797,6 +807,9 @@ namespace PersonelImza.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<bool>("IsRejection")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsSimulated")
                         .HasColumnType("bit");
 
@@ -941,6 +954,9 @@ namespace PersonelImza.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AutoReminderCount")
+                        .HasColumnType("int");
 
                     b.Property<string>("CancelReason")
                         .HasMaxLength(300)

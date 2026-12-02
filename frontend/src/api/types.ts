@@ -1,10 +1,10 @@
 export type Role = 'PlatformAdmin' | 'Owner' | 'HrManager' | 'Viewer'
 export type Method = 'Approval' | 'SmsOtp' | 'MobileSignature' | 'ESignature' | 'WetSignature'
-export type ProcessStatus = 'Sent' | 'Opened' | 'InProgress' | 'AwaitingEmployer' | 'Completed' | 'Cancelled'
+export type ProcessStatus = 'Sent' | 'Opened' | 'InProgress' | 'AwaitingEmployer' | 'Completed' | 'Cancelled' | 'Rejected'
 export type Source = 'Text' | 'Pdf'
 export type FileKind = 'Dossier' | 'DocumentPdf' | 'WetPhoto' | 'WetScanPdf'
 export interface FileItem { id: string; kind: FileKind; fileName: string; contentType: string; size: number; sha256: string; createdAt: string }
-export type DocStatus = 'Pending' | 'AwaitingEmployer' | 'Completed'
+export type DocStatus = 'Pending' | 'AwaitingEmployer' | 'Completed' | 'Rejected'
 export type SignReqStatus = 'Pending' | 'Signed' | 'Rejected' | 'Expired' | 'Failed'
 
 export interface User {
@@ -18,7 +18,7 @@ export interface Paged<T> { items: T[]; total: number; page: number; pageSize: n
 
 export interface Company {
   id: string; name: string; shortName: string; taxNumber: string | null; taxOffice: string | null; address: string | null; phone: string | null
-  email: string | null; isActive: boolean; linkValidDays: number; planName: string; planEndsAt: string | null; createdAt: string; userCount: number; processCount: number
+  email: string | null; isActive: boolean; linkValidDays: number; autoReminders: boolean; planName: string; planEndsAt: string | null; createdAt: string; userCount: number; processCount: number
 }
 export interface Employee {
   id: string; firstName: string; lastName: string; fullName: string; nationalIdMasked: string; phone: string; phoneDisplay: string; email: string | null
@@ -45,12 +45,12 @@ export interface ProcessItem {
 export interface Evidence {
   id: string; signerRole: 'Employee' | 'Employer'; signerName: string; method: Method; createdAt: string; ip: string | null; userAgent: string | null
   contentHash: string; statement: string; scrolledToEnd: boolean; readSeconds: number | null; provider: string | null; providerTransactionId: string | null
-  certificateSubject: string | null; certificateSerial: string | null; certificateIssuer: string | null; isSimulated: boolean
+  certificateSubject: string | null; certificateSerial: string | null; certificateIssuer: string | null; isSimulated: boolean; isRejection: boolean
 }
 export interface ProcessDoc {
   id: string; order: number; code: string; title: string; versionNo: number; method: Method; source: Source; requiresEmployerSignature: boolean; status: DocStatus
   pageCount: number; contentHash: string; employeeSignedAt: string | null; employerSignedAt: string | null; wetSignatureNote: string | null; evidences: Evidence[]
-  files: FileItem[]
+  files: FileItem[]; rejectedAt: string | null; rejectReason: string | null
 }
 export interface Message {
   id: string; channel: 'Sms' | 'Email'; to: string; subject: string | null; body: string; status: 'Sent' | 'Failed' | 'Simulated'; provider: string; error: string | null; createdAt: string
@@ -63,7 +63,7 @@ export interface ProcessDetail {
 export interface CreatedProcess { id: string; link: string; sms: Message | null }
 export interface SignRequestStatus { requestId: string; status: SignReqStatus; error: string | null; isSimulation: boolean; message: string }
 export interface Dashboard {
-  employees: number; activeProcesses: number; awaitingEmployer: number; completedThisMonth: number; pagesSigned: number; expiringSoon: number
+  employees: number; activeProcesses: number; awaitingEmployer: number; rejected: number; completedThisMonth: number; pagesSigned: number; expiringSoon: number
   recent: ProcessItem[]; last30Days: { day: string; completed: number; sent: number }[]
 }
 export interface Audit { id: number; createdAt: string; userName: string | null; action: string; entity: string | null; entityId: string | null; details: string | null; ip: string | null }
@@ -82,9 +82,18 @@ export interface SignIntro {
 export interface OtpSent { sentTo: string; expiresInSeconds: number; resendInSeconds: number; devCode: string | null }
 export interface SignDoc {
   id: string; order: number; code: string; title: string; method: Method; methodLabel: string; source: Source; requiresEmployerSignature: boolean; pageCount: number
-  employeeDone: boolean; status: DocStatus; employeeSignedAt: string | null; content: string | null; contentHash: string; legalNote: string | null
+  employeeDone: boolean; status: DocStatus; employeeSignedAt: string | null; content: string | null; contentHash: string; legalNote: string | null; rejectReason: string | null
 }
 export interface SignOverview {
   companyName: string; employeeName: string; packageName: string; status: ProcessStatus; employeeCompletedAt: string | null
   canComplete: boolean; hasPdf: boolean; documents: SignDoc[]
+}
+
+export interface BulkResult { employeeId: string; employeeName: string; success: boolean; processId: string | null; error: string | null }
+export interface ImportResult { total: number; valid: number; created: number; dryRun: boolean; rows: { row: number; name: string; phone: string | null; error: string | null }[] }
+export interface Report {
+  from: string; to: string; sent: number; completed: number; rejected: number; pending: number; awaitingEmployer: number; avgHoursToComplete: number | null
+  pendingList: { processId: string; employeeName: string; position: string | null; phone: string | null; status: ProcessStatus; done: number; total: number
+    daysWaiting: number; sentAt: string; expiresAt: string; opened: boolean; reminders: number; rejection: string | null }[]
+  documents: { code: string; title: string; sent: number; approved: number; rejected: number; avgReadSeconds: number | null }[]
 }

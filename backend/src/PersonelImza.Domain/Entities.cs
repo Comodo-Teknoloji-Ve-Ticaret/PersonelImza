@@ -20,8 +20,8 @@ public enum SignatureMethod
     WetSignature,
 }
 
-public enum ProcessStatus { Sent, Opened, InProgress, AwaitingEmployer, Completed, Cancelled }
-public enum DocumentStatus { Pending, AwaitingEmployer, Completed }
+public enum ProcessStatus { Sent, Opened, InProgress, AwaitingEmployer, Completed, Cancelled, Rejected }
+public enum DocumentStatus { Pending, AwaitingEmployer, Completed, Rejected }
 public enum SignerRole { Employee, Employer }
 public enum OtpPurpose { Access, Document, Complete }
 public enum SignatureRequestStatus { Pending, Signed, Rejected, Expired, Failed }
@@ -57,6 +57,8 @@ public class Company
     public string? Email { get; set; }
     public bool IsActive { get; set; } = true;
     public int LinkValidDays { get; set; } = 7;
+    /// <summary>Linki açmayan / bitirmeyen personele otomatik SMS hatırlatması.</summary>
+    public bool AutoReminders { get; set; } = true;
     public string PlanName { get; set; } = "Deneme";
     public DateTime? PlanEndsAt { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -212,6 +214,7 @@ public class SigningProcess
     public int FailedOtpCount { get; set; }
     public DateTime? LockedAt { get; set; }
     public int ReminderCount { get; set; }
+    public int AutoReminderCount { get; set; }
     public DateTime? LastReminderAt { get; set; }
     public List<ProcessDocument> Documents { get; set; } = [];
 }
@@ -236,6 +239,8 @@ public class ProcessDocument
     public DocumentStatus Status { get; set; } = DocumentStatus.Pending;
     public DateTime? EmployeeSignedAt { get; set; }
     public DateTime? EmployerSignedAt { get; set; }
+    public DateTime? RejectedAt { get; set; }
+    public string? RejectReason { get; set; }
     public DateTime? WetSignatureReceivedAt { get; set; }
     public string? WetSignatureNote { get; set; }
     public List<SignatureEvidence> Evidences { get; set; } = [];
@@ -268,6 +273,8 @@ public class SignatureEvidence
     public string? CertificateIssuer { get; set; }
     public DateTime? CertificateNotAfter { get; set; }
     public bool IsSimulated { get; set; }
+    /// <summary>Personel belgeyi onaylamadı (gerekçe Statement alanında).</summary>
+    public bool IsRejection { get; set; }
 }
 
 public class OtpChallenge

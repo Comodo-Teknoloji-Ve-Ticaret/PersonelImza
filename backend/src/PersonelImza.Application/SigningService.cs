@@ -94,7 +94,7 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
         var docs = p.Documents.OrderBy(d => d.Order).Select(d => new SignDocumentDto(d.Id, d.Order, d.Code, d.Title, d.Method, Methods.Label(d.Method), d.Source,
             d.RequiresEmployerSignature, d.PageCount, d.EmployeeSignedAt is not null, d.Status, d.EmployeeSignedAt,
             d.Source == DocumentSource.Pdf ? null : d.RenderedContent, d.ContentHash,
-            notes.GetValueOrDefault(d.TemplateId))).ToList();
+            notes.GetValueOrDefault(d.TemplateId), d.RejectReason)).ToList();
         return new SignOverview(p.Company!.Name, p.Employee!.FullName, p.PackageName, p.Status, p.EmployeeCompletedAt,
             p.EmployeeCompletedAt is null && docs.All(d => d.EmployeeDone), hasPdf, docs);
     }
@@ -131,6 +131,32 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
             : SignatureEngine.EmployeeStatement;
         engine.RecordEvidence(p, d, EmployeeSigner(p), d.Method == SignatureMethod.WetSignature ? SignatureMethod.Approval : d.Method, statement,
             scrolled: true, readSeconds: req.ReadSeconds, otpId: otpId);
+        await db.SaveChangesAsync(ct);
+        return await OverviewAsync(token, session, ct);
+    }
+
+    /// <summary>
+    /// Personel belgeyi onaylamaz ve gerekçesini yazar. Kayıt delil olarak saklanır, süreç "Reddedildi" durumuna geçer;
+    /// personel fikrini değiştirirse aynı belgeyi sonradan onaylayabilir.
+    /// </summary>
+    public async Task<SignOverview> RejectAsync(string token, string? session, Guid docId, RejectRequest req, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, false, ct);
+        var d = Doc(p, docId);
+        if (d.EmployeeSignedAt is not null) throw new ConflictException("Onayladığınız belge reddedilemez. İK birimiyle görüşün.");
+        var reason = Text.Clean(req.Reason, 500);
+        if (reason is null || reason.Length < 5) throw new BadRequestException("Lütfen neden onaylamadığınızı kısaca yazın.");
+        d.RejectedAt = Now;
+        d.RejectReason = reason;
+        d.Status = DocumentStatus.Rejected;
+        p.Status = ProcessStatus.Rejected;
+        db.SignatureEvidences.Add(new SignatureEvidence
+        {
+            ProcessId = p.Id, ProcessDocumentId = d.Id, SignerRole = SignerRole.Employee, SignerName = p.Employee!.FullName, Method = d.Method,
+            CreatedAt = Now, Ip = me.Ip, UserAgent = Text.Clean(me.UserAgent, 300), ContentHash = d.ContentHash,
+            Statement = "Onaylamadı. Gerekçe: " + reason, ScrolledToEnd = false, IsRejection = true,
+        });
+        db.AuditLogs.Add(new AuditLog { CompanyId = p.CompanyId, CreatedAt = Now, Action = "sign.rejected", Entity = "SigningProcess", EntityId = p.Id.ToString(), Ip = me.Ip, Details = $"{d.Code}: {reason}" });
         await db.SaveChangesAsync(ct);
         return await OverviewAsync(token, session, ct);
     }

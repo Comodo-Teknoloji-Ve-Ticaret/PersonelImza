@@ -8,7 +8,7 @@ import { Loading } from '../components/Loading'
 import { d, EmptyState, PageHeader, StatusChip, useLoad } from '../components/ui'
 
 const statuses: [ProcessStatus | '', string][] = [
-  ['', 'Tümü'], ['Sent', 'Gönderildi'], ['Opened', 'Link açıldı'], ['InProgress', 'Devam ediyor'], ['AwaitingEmployer', 'İşveren imzası bekliyor'], ['Completed', 'Tamamlandı'], ['Cancelled', 'İptal'],
+  ['', 'Tümü'], ['Sent', 'Gönderildi'], ['Opened', 'Link açıldı'], ['InProgress', 'Devam ediyor'], ['AwaitingEmployer', 'İşveren imzası bekliyor'], ['Completed', 'Tamamlandı'], ['Rejected', 'Reddedildi'], ['Cancelled', 'İptal'],
 ]
 
 export default function ProcessesPage() {

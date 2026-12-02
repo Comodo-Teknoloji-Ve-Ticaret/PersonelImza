@@ -40,6 +40,8 @@ public static class DependencyInjection
         services.AddSingleton<ITwoFactorService, TwoFactorService>();
         services.AddSingleton<IESignatureService, ESignatureService>();
         services.AddSingleton<IPdfService, PdfService>();
+        services.AddSingleton<IExcelService, ExcelService>();
+        services.AddHostedService<ReminderWorker>();
         services.AddSingleton<SimulatedMobileSignatureProvider>();
         services.AddScoped<IMobileSignatureGateway, MobileSignatureGateway>();
         services.AddScoped<ISettingsStore, SettingsStore>();

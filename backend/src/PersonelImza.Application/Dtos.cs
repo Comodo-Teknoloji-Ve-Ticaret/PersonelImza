@@ -19,11 +19,11 @@ public record ResetPasswordRequest(string? NewPassword);
 
 // ---------- Şirket ----------
 public record CompanyDto(Guid Id, string Name, string ShortName, string? TaxNumber, string? TaxOffice, string? Address, string? Phone, string? Email,
-    bool IsActive, int LinkValidDays, string PlanName, DateTime? PlanEndsAt, DateTime CreatedAt, int UserCount, int ProcessCount);
+    bool IsActive, int LinkValidDays, bool AutoReminders, string PlanName, DateTime? PlanEndsAt, DateTime CreatedAt, int UserCount, int ProcessCount);
 public record CompanyRequest(string? Name, string? ShortName, string? TaxNumber, string? TaxOffice, string? Address, string? Phone, string? Email,
     int? LinkValidDays, string? PlanName, DateTime? PlanEndsAt, bool IsActive);
 public record CreateCompanyRequest(CompanyRequest Company, string? OwnerEmail, string? OwnerName, string? OwnerPassword, bool InstallLibrary);
-public record CompanyProfileRequest(string? Name, string? ShortName, string? TaxNumber, string? TaxOffice, string? Address, string? Phone, string? Email, int? LinkValidDays);
+public record CompanyProfileRequest(string? Name, string? ShortName, string? TaxNumber, string? TaxOffice, string? Address, string? Phone, string? Email, int? LinkValidDays, bool? AutoReminders);
 
 // ---------- Personel ----------
 public record EmployeeDto(Guid Id, string FirstName, string LastName, string FullName, string NationalIdMasked, string Phone, string PhoneDisplay, string? Email,
@@ -52,11 +52,11 @@ public record ProcessDetail(Guid Id, EmployeeDto Employee, string PackageName, P
     int ReminderCount, bool HasPdf, IReadOnlyList<ProcessDocumentDto> Documents, IReadOnlyList<MessageDto> Messages);
 public record ProcessDocumentDto(Guid Id, int Order, string Code, string Title, int VersionNo, SignatureMethod Method, DocumentSource Source, bool RequiresEmployerSignature,
     DocumentStatus Status, int PageCount, string ContentHash, DateTime? EmployeeSignedAt, DateTime? EmployerSignedAt, string? WetSignatureNote,
-    IReadOnlyList<EvidenceDto> Evidences, IReadOnlyList<FileDto> Files);
+    DateTime? RejectedAt, string? RejectReason, IReadOnlyList<EvidenceDto> Evidences, IReadOnlyList<FileDto> Files);
 public record FileDto(Guid Id, FileKind Kind, string FileName, string ContentType, int Size, string Sha256, DateTime CreatedAt);
 public record EvidenceDto(Guid Id, SignerRole SignerRole, string SignerName, SignatureMethod Method, DateTime CreatedAt, string? Ip, string? UserAgent,
     string ContentHash, string Statement, bool ScrolledToEnd, int? ReadSeconds, string? Provider, string? ProviderTransactionId,
-    string? CertificateSubject, string? CertificateSerial, string? CertificateIssuer, bool IsSimulated);
+    string? CertificateSubject, string? CertificateSerial, string? CertificateIssuer, bool IsSimulated, bool IsRejection);
 public record CreateProcessRequest(Guid EmployeeId, Guid PackageId, bool SendSms, bool SendEmail);
 public record CreatedProcess(Guid Id, string Link, MessageDto? Sms);
 public record CancelRequest(string? Reason);
@@ -76,14 +76,24 @@ public record SignSession(string SessionToken, int ExpiresInSeconds);
 public record SignOverview(string CompanyName, string EmployeeName, string PackageName, ProcessStatus Status, DateTime? EmployeeCompletedAt,
     bool CanComplete, bool HasPdf, IReadOnlyList<SignDocumentDto> Documents);
 public record SignDocumentDto(Guid Id, int Order, string Code, string Title, SignatureMethod Method, string MethodLabel, DocumentSource Source, bool RequiresEmployerSignature,
-    int PageCount, bool EmployeeDone, DocumentStatus Status, DateTime? EmployeeSignedAt, string? Content, string ContentHash, string? LegalNote);
+    int PageCount, bool EmployeeDone, DocumentStatus Status, DateTime? EmployeeSignedAt, string? Content, string ContentHash, string? LegalNote, string? RejectReason);
 public record ApproveRequest(bool ReadToEnd, int? ReadSeconds, string? Code);
+public record RejectRequest(string? Reason);
+public record BulkProcessRequest(IReadOnlyList<Guid>? EmployeeIds, Guid PackageId, bool SendSms, bool SendEmail);
+public record BulkProcessResult(Guid EmployeeId, string EmployeeName, bool Success, Guid? ProcessId, string? Error);
+public record ImportRowResult(int Row, string Name, string? Phone, string? Error);
+public record ImportResult(int Total, int Valid, int Created, bool DryRun, IReadOnlyList<ImportRowResult> Rows);
+public record ReportDto(DateTime From, DateTime To, int Sent, int Completed, int Rejected, int Pending, int AwaitingEmployer, double? AvgHoursToComplete,
+    IReadOnlyList<PendingRow> PendingList, IReadOnlyList<DocStat> Documents);
+public record PendingRow(Guid ProcessId, string EmployeeName, string? Position, string? Phone, ProcessStatus Status, int Done, int Total, int DaysWaiting,
+    DateTime SentAt, DateTime ExpiresAt, bool Opened, int Reminders, string? Rejection);
+public record DocStat(string Code, string Title, int Sent, int Approved, int Rejected, double? AvgReadSeconds);
 public record MobileSignStartRequest(string? Phone);
 public record SignRequestStatusDto(Guid RequestId, SignatureRequestStatus Status, string? Error, bool IsSimulation, string Message);
 public record ESignData(string DataBase64, string ContentHash, string FileName);
 
 // ---------- Diğer ----------
-public record DashboardDto(int Employees, int ActiveProcesses, int AwaitingEmployer, int CompletedThisMonth, int PagesSigned, int ExpiringSoon,
+public record DashboardDto(int Employees, int ActiveProcesses, int AwaitingEmployer, int Rejected, int CompletedThisMonth, int PagesSigned, int ExpiringSoon,
     IReadOnlyList<ProcessListItem> Recent, IReadOnlyList<DailyCount> Last30Days);
 public record DailyCount(DateOnly Day, int Completed, int Sent);
 public record AuditDto(long Id, DateTime CreatedAt, string? UserName, string Action, string? Entity, string? EntityId, string? Details, string? Ip);

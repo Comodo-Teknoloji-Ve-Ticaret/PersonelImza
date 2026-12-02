@@ -1,6 +1,7 @@
 import { Alert, Box, Button, Checkbox, Chip, Container, FormControlLabel, LinearProgress, Stack, TextField, Typography } from '@mui/material'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked'
+import CancelIcon from '@mui/icons-material/Cancel'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { API_BASE, parseError, request, saveBlob } from '../api/client'
@@ -101,19 +102,20 @@ export default function SignPage() {
         <Stack spacing={2} sx={{ pt: 3 }}>
           <Typography variant="h1" sx={{ fontSize: 24 }}>Evraklarınız</Typography>
           <Typography color="text.secondary">{done === 0 ? 'İlk belgeden başlayın. Her belgeyi sonuna kadar okuyun.' : `${docs.length - done} belge kaldı.`}</Typography>
+          {overview.status === 'Rejected' && <Alert severity="warning">Onaylamadığınız belge var. İnsan kaynakları gerekçenizi gördü ve sizinle iletişime geçecek.</Alert>}
           <Box sx={{ bgcolor: '#fff', border: `1px solid ${colors.line}`, borderRadius: 2 }}>
             {docs.map((x) => (
               <Stack key={x.id} direction="row" spacing={1.5} alignItems="center" onClick={() => { setDocId(x.id); setView('doc') }}
                 sx={{ px: 2, py: 1.5, borderBottom: `1px solid ${colors.line}`, '&:last-child': { borderBottom: 0 }, cursor: 'pointer' }}>
-                {x.employeeDone ? <CheckCircleIcon sx={{ color: colors.seal }} /> : <RadioButtonUncheckedIcon sx={{ color: colors.line }} />}
+                {x.employeeDone ? <CheckCircleIcon sx={{ color: colors.seal }} /> : x.status === 'Rejected' ? <CancelIcon sx={{ color: colors.legal }} /> : <RadioButtonUncheckedIcon sx={{ color: colors.line }} />}
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography sx={{ fontWeight: 500, fontSize: 15 }}>{x.title}</Typography>
-                  <Typography variant="caption" color="text.secondary">{x.pageCount} sayfa · {x.methodLabel}</Typography>
+                  <Typography variant="caption" color={x.status === 'Rejected' ? 'error' : 'text.secondary'}>{x.status === 'Rejected' ? 'Onaylamadınız' : `${x.pageCount} sayfa · ${x.methodLabel}`}</Typography>
                 </Box>
               </Stack>
             ))}
           </Box>
-          <Button variant="contained" color="secondary" size="large" onClick={() => { const next = docs.find((x) => !x.employeeDone); if (next) { setDocId(next.id); setView('doc') } }}>
+          <Button variant="contained" color="secondary" size="large" disabled={!docs.some((x) => !x.employeeDone && x.status !== 'Rejected')} onClick={() => { const next = docs.find((x) => !x.employeeDone && x.status !== 'Rejected'); if (next) { setDocId(next.id); setView('doc') } }}>
             {done === 0 ? 'Başla' : 'Devam et'}
           </Button>
         </Stack>
@@ -124,8 +126,9 @@ export default function SignPage() {
           onBack={() => setView('list')}
           onDone={(o) => {
             setOverview(o)
-            const next = o.documents.find((x) => !x.employeeDone)
+            const next = o.documents.find((x) => !x.employeeDone && x.status !== 'Rejected')
             if (next) setDocId(next.id)
+            else if (o.documents.some((x) => x.status === 'Rejected')) setView('list')
             else setView('finish')
             window.scrollTo(0, 0)
           }} />
@@ -170,6 +173,8 @@ function DocView({ doc, index, total, call, simulation, onBack, onDone }: {
   const [req, setReq] = useState<SignRequestStatus | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [rejecting, setRejecting] = useState(false)
+  const [reason, setReason] = useState('')
   const started = useRef(Date.now())
   const end = useRef<HTMLDivElement>(null)
   const timer = useRef<number>(0)
@@ -185,6 +190,7 @@ function DocView({ doc, index, total, call, simulation, onBack, onDone }: {
 
   const seconds = () => Math.round((Date.now() - started.current) / 1000)
   const run = async (fn: () => Promise<void>) => { setBusy(true); setError(''); try { await fn() } catch (e) { setError(errText(e)) } finally { setBusy(false) } }
+  const reject = () => run(async () => { onDone(await call<SignOverview>('POST', `/documents/${doc.id}/reject`, { reason })); setRejecting(false) })
   const approve = () => run(async () => onDone(await call<SignOverview>('POST', `/documents/${doc.id}/approve`, { readToEnd: true, readSeconds: seconds(), code: code || null })))
   const sendCode = () => run(async () => { const r = await call<OtpSent>('POST', `/documents/${doc.id}/otp`); setOtp(r) })
   const poll = (r: SignRequestStatus) => {
@@ -231,7 +237,17 @@ function DocView({ doc, index, total, call, simulation, onBack, onDone }: {
         <Container maxWidth="sm">
           <Stack spacing={1}>
             {error && <Alert severity="error">{error}</Alert>}
-            {doc.employeeDone ? (
+            {doc.rejectReason && !doc.employeeDone && <Alert severity="warning">Bu belgeyi onaylamadınız: “{doc.rejectReason}”. İK sizinle iletişime geçecek; fikrinizi değiştirirseniz aşağıdan onaylayabilirsiniz.</Alert>}
+            {rejecting ? (
+              <>
+                <TextField id="reject-reason" label="Neden onaylamıyorsunuz?" value={reason} onChange={(e) => setReason(e.target.value)} multiline minRows={2} autoFocus
+                  helperText="Gerekçeniz insan kaynaklarına iletilir ve kayıt altına alınır." />
+                <Stack direction="row" spacing={1}>
+                  <Button onClick={() => setRejecting(false)} sx={{ flex: 1 }}>Vazgeç</Button>
+                  <Button variant="contained" color="error" onClick={reject} disabled={busy || reason.trim().length < 5} sx={{ flex: 2 }}>Onaylamıyorum</Button>
+                </Stack>
+              </>
+            ) : doc.employeeDone ? (
               <Alert severity="success">Bu belgeyi onayladınız.</Alert>
             ) : strong ? (
               <>
@@ -269,6 +285,7 @@ function DocView({ doc, index, total, call, simulation, onBack, onDone }: {
                 </Button>
               </>
             )}
+            {!doc.employeeDone && !rejecting && !doc.rejectReason && <Button size="small" color="inherit" onClick={() => setRejecting(true)} sx={{ color: 'text.secondary' }}>Bu belgeyi onaylamıyorum</Button>}
           </Stack>
         </Container>
       </Box>

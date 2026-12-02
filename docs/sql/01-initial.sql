@@ -750,3 +750,56 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202182708_RetHatirlatma'
+)
+BEGIN
+    ALTER TABLE [imza_signing_processes] ADD [AutoReminderCount] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202182708_RetHatirlatma'
+)
+BEGIN
+    ALTER TABLE [imza_signature_evidences] ADD [IsRejection] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202182708_RetHatirlatma'
+)
+BEGIN
+    ALTER TABLE [imza_process_documents] ADD [RejectReason] nvarchar(500) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202182708_RetHatirlatma'
+)
+BEGIN
+    ALTER TABLE [imza_process_documents] ADD [RejectedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202182708_RetHatirlatma'
+)
+BEGIN
+    ALTER TABLE [imza_companies] ADD [AutoReminders] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [imza___EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202182708_RetHatirlatma'
+)
+BEGIN
+    INSERT INTO [imza___EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261202182708_RetHatirlatma', N'10.0.14');
+END;
+
+COMMIT;
+GO
+

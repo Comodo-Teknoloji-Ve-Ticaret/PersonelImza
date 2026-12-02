@@ -79,6 +79,7 @@ const statusMap: Record<ProcessStatus, [string, string, string]> = {
   AwaitingEmployer: ['İşveren imzası bekliyor', colors.legalSoft, colors.legal],
   Completed: ['Tamamlandı', colors.sealSoft, colors.seal],
   Cancelled: ['İptal', '#EEE', '#666'],
+  Rejected: ['Reddedildi', colors.legalSoft, colors.legal],
 }
 export function StatusChip({ status, expired, locked }: { status: ProcessStatus; expired?: boolean; locked?: boolean }) {
   if (locked) return <Chip size="small" label="Kilitlendi" sx={{ bgcolor: colors.legalSoft, color: colors.legal }} />
@@ -86,7 +87,7 @@ export function StatusChip({ status, expired, locked }: { status: ProcessStatus;
   const [l, bg, fg] = statusMap[status]
   return <Chip size="small" label={l} sx={{ bgcolor: bg, color: fg }} />
 }
-export const docStatusLabel: Record<DocStatus, string> = { Pending: 'Bekliyor', AwaitingEmployer: 'İşveren imzası bekliyor', Completed: 'Tamamlandı' }
+export const docStatusLabel: Record<DocStatus, string> = { Pending: 'Bekliyor', AwaitingEmployer: 'İşveren imzası bekliyor', Completed: 'Tamamlandı', Rejected: 'Reddedildi' }
 export const roleLabel = { PlatformAdmin: 'Platform yöneticisi', Owner: 'Şirket sahibi', HrManager: 'İK uzmanı', Viewer: 'İzleyici' } as const
 
 // ---------- Biçimlendirme ----------

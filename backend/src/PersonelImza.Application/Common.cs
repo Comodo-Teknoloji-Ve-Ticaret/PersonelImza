@@ -132,6 +132,16 @@ public interface IPdfService
 
 public record UploadedFile(string FileName, string ContentType, byte[] Data);
 
+public record ImportRow(int Row, string? FirstName, string? LastName, string? NationalId, string? Phone, string? Email, string? Position, string? Department, DateOnly? StartDate);
+
+/// <summary>Excel okuma/yazma (ClosedXML).</summary>
+public interface IExcelService
+{
+    IReadOnlyList<ImportRow> ReadEmployees(byte[] xlsx);
+    byte[] EmployeeTemplate();
+    byte[] ProcessReport(ReportDto report);
+}
+
 public record SmsSettings(string Provider, string? User, string? Password, string? Header, string? ApiKey, string? ApiSecret);
 public record SmtpSettings(string? Host, int Port, string? User, string? Password, string? FromEmail, string? FromName);
 public record MobileSignSettings(string Provider, string? ApiUrl, string? ApiKey, string? ApiSecret);

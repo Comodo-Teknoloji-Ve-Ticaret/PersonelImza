@@ -10,6 +10,7 @@ import type { CreatedProcess, Employee, Package, Paged } from '../../api/types'
 import { useAuth } from '../auth'
 import { Loading } from '../components/Loading'
 import { EmptyState, errText, PageHeader, StatusChip, useLoad, useNotify } from '../components/ui'
+import { BulkSendDialog, ImportDialog } from '../components/EmployeeBulk'
 
 export default function EmployeesPage() {
   const { can } = useAuth()
@@ -21,6 +22,12 @@ export default function EmployeesPage() {
   const [page, setPage] = useState(0)
   const [edit, setEdit] = useState<Employee | 'new' | null>(params.get('yeni') ? 'new' : null)
   const [send, setSend] = useState<Employee | null>(null)
+  const [selected, setSelected] = useState<Record<string, Employee>>({})
+  const [bulk, setBulk] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const notify = useNotify()
+  const selectedList = Object.values(selected)
+  const toggle = (e: Employee) => setSelected((s) => { const n = { ...s }; if (n[e.id]) delete n[e.id]; else n[e.id] = e; return n })
   const nav = useNavigate()
   useEffect(() => { const t = setTimeout(() => { setTerm(search); setPage(0) }, 300); return () => clearTimeout(t) }, [search])
   const { data, error, reload } = useLoad(() => api.get<Paged<Employee>>(`/employees${qs({ search: term, archived, page: page + 1, pageSize: 25 })}`), [term, archived, page])
@@ -28,7 +35,11 @@ export default function EmployeesPage() {
   return (
     <>
       <PageHeader title="Personel" subtitle="Evrak göndereceğiniz kişiler"
-        actions={write && <Button variant="contained" color="secondary" onClick={() => setEdit('new')}>Personel ekle</Button>} />
+        actions={write && <>
+          {selectedList.length > 0 && <Button variant="contained" color="secondary" onClick={() => setBulk(true)}>Seçilen {selectedList.length} kişiye evrak gönder</Button>}
+          <Button variant={selectedList.length ? 'outlined' : 'contained'} color="secondary" onClick={() => setEdit('new')}>Personel ekle</Button>
+          <Button variant="outlined" onClick={() => setImporting(true)}>Excel'den yükle</Button>
+        </>} />
       <Card>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ p: 2 }} alignItems={{ sm: 'center' }}>
           <TextField id="search" placeholder="Ad, görev, departman veya telefon" value={search} onChange={(e) => setSearch(e.target.value)} sx={{ maxWidth: 380 }}
@@ -43,10 +54,15 @@ export default function EmployeesPage() {
           <>
             <Box sx={{ overflowX: 'auto' }}>
               <Table>
-                <TableHead><TableRow><TableCell>Ad soyad</TableCell><TableCell>Görev</TableCell><TableCell>Telefon</TableCell><TableCell>T.C. kimlik</TableCell><TableCell>Son süreç</TableCell><TableCell align="right" /></TableRow></TableHead>
+                <TableHead><TableRow>
+                  {write && <TableCell padding="checkbox"><Checkbox aria-label="Sayfadakilerin hepsini seç" checked={data.items.length > 0 && data.items.every((e) => selected[e.id])}
+                    indeterminate={data.items.some((e) => selected[e.id]) && !data.items.every((e) => selected[e.id])}
+                    onChange={(ev) => setSelected((s) => { const n = { ...s }; data.items.forEach((e) => { if (ev.target.checked) n[e.id] = e; else delete n[e.id] }); return n })} /></TableCell>}
+                  <TableCell>Ad soyad</TableCell><TableCell>Görev</TableCell><TableCell>Telefon</TableCell><TableCell>T.C. kimlik</TableCell><TableCell>Son süreç</TableCell><TableCell align="right" /></TableRow></TableHead>
                 <TableBody>
                   {data.items.map((e) => (
-                    <TableRow key={e.id} hover>
+                    <TableRow key={e.id} hover selected={!!selected[e.id]}>
+                      {write && <TableCell padding="checkbox"><Checkbox checked={!!selected[e.id]} onChange={() => toggle(e)} aria-label={`${e.fullName} seç`} /></TableCell>}
                       <TableCell sx={{ fontWeight: 500 }}>{e.fullName}</TableCell>
                       <TableCell>{e.position ?? '—'}{e.department ? <Typography variant="caption" display="block" color="text.secondary">{e.department}</Typography> : null}</TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{e.phoneDisplay}</TableCell>
@@ -70,6 +86,8 @@ export default function EmployeesPage() {
         if (params.get('yeni')) setParams({})
         if (saved) { reload(); if (sendNow) setSend(saved) }
       }} />}
+      {bulk && <BulkSendDialog employees={selectedList} onClose={(sent) => { setBulk(false); if (sent) { setSelected({}); reload() } }} />}
+      {importing && <ImportDialog onClose={(n) => { setImporting(false); if (n !== undefined) { notify(`${n} personel eklendi`); reload() } }} />}
       {send && <SendDialog employee={send} onClose={(created) => { setSend(null); if (created) reload() }} />}
     </>
   )

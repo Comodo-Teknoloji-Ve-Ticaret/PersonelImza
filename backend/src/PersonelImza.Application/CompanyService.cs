@@ -67,6 +67,7 @@ public class CompanyService(IAppDbContext db, IPasswordHasher hasher, AccessGuar
     {
         guard.RequireRole(UserRole.Owner);
         var c = await db.Companies.FirstOrDefaultAsync(x => x.Id == guard.CompanyId, ct) ?? throw new NotFoundException();
+        if (req.AutoReminders is { } ar) c.AutoReminders = ar;
         Apply(c, new CompanyRequest(req.Name, req.ShortName, req.TaxNumber, req.TaxOffice, req.Address, req.Phone, req.Email, req.LinkValidDays,
             c.PlanName, c.PlanEndsAt, c.IsActive), platform: false);
         guard.Audit("company.profile.updated", "Company", c.Id, c.Name);
@@ -131,5 +132,5 @@ public class CompanyService(IAppDbContext db, IPasswordHasher hasher, AccessGuar
     }
 
     private static CompanyDto ToDto(Company c, int users, int processes) =>
-        new(c.Id, c.Name, c.ShortName, c.TaxNumber, c.TaxOffice, c.Address, c.Phone, c.Email, c.IsActive, c.LinkValidDays, c.PlanName, c.PlanEndsAt, c.CreatedAt, users, processes);
+        new(c.Id, c.Name, c.ShortName, c.TaxNumber, c.TaxOffice, c.Address, c.Phone, c.Email, c.IsActive, c.LinkValidDays, c.AutoReminders, c.PlanName, c.PlanEndsAt, c.CreatedAt, users, processes);
 }

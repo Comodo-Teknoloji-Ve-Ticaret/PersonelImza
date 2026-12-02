@@ -1,4 +1,4 @@
-import { Alert, Button, Card, CardContent, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Button, Card, CardContent, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import type { Company } from '../../api/types'
@@ -11,9 +11,9 @@ export default function CompanyPage() {
   const owner = can('Owner')
   const notify = useNotify()
   const { data } = useLoad(() => api.get<Company>('/company'))
-  const [f, setF] = useState({ name: '', shortName: '', taxNumber: '', taxOffice: '', address: '', phone: '', email: '', linkValidDays: 7 })
+  const [f, setF] = useState({ name: '', shortName: '', taxNumber: '', taxOffice: '', address: '', phone: '', email: '', linkValidDays: 7, autoReminders: true })
   const [error, setError] = useState('')
-  useEffect(() => { if (data) setF({ name: data.name, shortName: data.shortName, taxNumber: data.taxNumber ?? '', taxOffice: data.taxOffice ?? '', address: data.address ?? '', phone: data.phone ?? '', email: data.email ?? '', linkValidDays: data.linkValidDays }) }, [data])
+  useEffect(() => { if (data) setF({ name: data.name, shortName: data.shortName, taxNumber: data.taxNumber ?? '', taxOffice: data.taxOffice ?? '', address: data.address ?? '', phone: data.phone ?? '', email: data.email ?? '', linkValidDays: data.linkValidDays, autoReminders: data.autoReminders }) }, [data])
   if (!data) return <Loading />
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
   const save = async () => { try { await api.put('/company', f); notify('Şirket bilgileri kaydedildi'); setError('') } catch (e) { setError(errText(e)) } }
@@ -38,6 +38,8 @@ export default function CompanyPage() {
               <TextField id="c-phone" label="Telefon" value={f.phone} onChange={set('phone')} disabled={!owner} />
               <TextField id="c-email" label="E-posta" value={f.email} onChange={set('email')} disabled={!owner} />
             </Stack>
+            <FormControlLabel disabled={!owner} control={<Switch checked={f.autoReminders} onChange={(e) => setF({ ...f, autoReminders: e.target.checked })} />}
+              label="Otomatik hatırlatma: evraklarını 48 saat içinde bitirmeyen personele yeni linkle SMS gönder (en fazla 2 kez)" />
             {error && <Alert severity="error">{error}</Alert>}
           </Stack>
         </CardContent>

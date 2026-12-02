@@ -170,6 +170,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
             e.Property(x => x.RenderedContent).HasMaxLength(Max);
             e.Property(x => x.ContentHash).HasMaxLength(64);
             e.Property(x => x.WetSignatureNote).HasMaxLength(300);
+            e.Property(x => x.RejectReason).HasMaxLength(500);
             e.HasIndex(x => new { x.ProcessId, x.Order });
             e.HasOne(x => x.Process).WithMany(p => p.Documents).HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<DocumentVersion>().WithMany().HasForeignKey(x => x.VersionId).OnDelete(DeleteBehavior.NoAction);

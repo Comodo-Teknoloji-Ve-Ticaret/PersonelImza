@@ -24,6 +24,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("RateLimit:OtpPerMinute", "1000");
         builder.UseSetting("RateLimit:SignPerMinute", "5000");
         builder.UseSetting("RateLimit:LeadPerMinute", "1000");
+        builder.UseSetting("Reminders:Enabled", "false");
     }
 
     protected override void Dispose(bool disposing)

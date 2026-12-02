@@ -17,6 +17,7 @@ public class DashboardService(IAppDbContext db, AccessGuard guard)
         var employees = await db.Employees.CountAsync(e => e.CompanyId == cid && !e.IsArchived, ct);
         var active = await processes.CountAsync(p => p.EmployeeCompletedAt == null && p.CancelledAt == null && p.ExpiresAt > now, ct);
         var awaitingEmployer = await processes.CountAsync(p => p.Status == ProcessStatus.AwaitingEmployer, ct);
+        var rejected = await processes.CountAsync(p => p.Status == ProcessStatus.Rejected, ct);
         var completedMonth = await processes.CountAsync(p => p.CompletedAt >= monthStart, ct);
         var pages = await db.ProcessDocuments.Where(d => d.Process!.CompanyId == cid && d.EmployeeSignedAt != null).SumAsync(d => (int?)d.PageCount, ct) ?? 0;
         var expiring = await processes.CountAsync(p => p.EmployeeCompletedAt == null && p.CancelledAt == null && p.ExpiresAt > now && p.ExpiresAt < now.AddDays(2), ct);
@@ -25,7 +26,7 @@ public class DashboardService(IAppDbContext db, AccessGuard guard)
         var days = Enumerable.Range(0, 30).Select(i => DateOnly.FromDateTime(since.AddDays(i)))
             .Select(d => new DailyCount(d, series.Count(x => x.CompletedAt is { } c && DateOnly.FromDateTime(c) == d), series.Count(x => DateOnly.FromDateTime(x.CreatedAt) == d)))
             .ToList();
-        return new DashboardDto(employees, active, awaitingEmployer, completedMonth, pages, expiring, recent.Select(r => ProcessService.ToListItem(r, now)).ToList(), days);
+        return new DashboardDto(employees, active, awaitingEmployer, rejected, completedMonth, pages, expiring, recent.Select(r => ProcessService.ToListItem(r, now)).ToList(), days);
     }
 }
 
@@ -148,6 +149,9 @@ public static class DependencyInjection
         services.AddScoped<MessageLogService>();
         services.AddScoped<SettingsService>();
         services.AddScoped<DemoRequestService>();
+        services.AddScoped<EmployeeImportService>();
+        services.AddScoped<ReminderService>();
+        services.AddScoped<ReportService>();
         return services;
     }
 }

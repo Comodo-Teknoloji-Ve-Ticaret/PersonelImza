@@ -49,6 +49,7 @@ export default function ProcessDetailPage() {
       {p.isLocked && <Alert severity="error" sx={{ mb: 2 }}>Çok fazla hatalı kod denemesi nedeniyle link kilitlendi. Personelle konuşup yeni link gönderin.</Alert>}
       {p.isExpired && open && <Alert severity="warning" sx={{ mb: 2 }}>Linkin süresi doldu ({dt(p.expiresAt)}). Yeni link gönderebilirsiniz.</Alert>}
       {p.status === 'AwaitingEmployer' && <Alert severity="info" sx={{ mb: 2 }}>Personel kendi tarafını tamamladı. Aşağıda işveren imzası bekleyen belgeleri imzalayın.</Alert>}
+      {p.status === 'Rejected' && <Alert severity="error" sx={{ mb: 2 }}>Personel bazı belgeleri onaylamadı. Gerekçesi aşağıda ilgili belgede. Personelle görüşün; belge metnini düzeltip yeniden göndermek için süreci iptal edip yeni gönderim yapabilirsiniz.</Alert>}
       {p.status === 'Cancelled' && <Alert severity="info" sx={{ mb: 2 }}>Süreç {dt(p.cancelledAt)} tarihinde iptal edildi. {p.cancelReason}</Alert>}
 
       <Card sx={{ mb: 3 }}>
@@ -69,11 +70,12 @@ export default function ProcessDetailPage() {
                 <Typography sx={{ fontWeight: 500, flex: 1 }}>{doc.title}<Typography component="span" variant="caption" color="text.secondary"> · sürüm {doc.versionNo} · {doc.pageCount} sayfa</Typography></Typography>
                 <MethodChip method={doc.method} />
                 <Chip size="small" label={doc.status === 'Pending' && doc.employeeSignedAt ? 'Islak imza bekliyor' : docStatusLabel[doc.status]}
-                  color={doc.status === 'Completed' ? 'success' : doc.status === 'AwaitingEmployer' ? 'error' : 'default'} variant={doc.status === 'Completed' ? 'filled' : 'outlined'} />
+                  color={doc.status === 'Completed' ? 'success' : doc.status === 'AwaitingEmployer' || doc.status === 'Rejected' ? 'error' : 'default'} variant={doc.status === 'Completed' ? 'filled' : 'outlined'} />
               </Stack>
             </AccordionSummary>
             <AccordionDetails>
               <Stack spacing={1.5}>
+                {doc.rejectReason && <Alert severity="error">Personel onaylamadı ({dt(doc.rejectedAt)}): “{doc.rejectReason}”</Alert>}
                 <Typography variant="caption" sx={{ fontFamily: 'monospace', color: 'text.secondary', wordBreak: 'break-all' }}>Belge özeti (SHA-256): {doc.contentHash}</Typography>
                 {doc.evidences.length === 0 && <Typography variant="body2" color="text.secondary">Henüz onay yok.</Typography>}
                 {doc.evidences.map((e) => (
@@ -82,6 +84,7 @@ export default function ProcessDetailPage() {
                       <Typography sx={{ fontWeight: 600 }}>{e.signerRole === 'Employee' ? 'Personel' : 'İşveren'}: {e.signerName}</Typography>
                       <Chip size="small" label={methodLabel[e.method]} />
                       {e.isSimulated && <Chip size="small" color="warning" label="Simülasyon — hukuki geçerliliği yok" />}
+                      {e.isRejection && <Chip size="small" color="error" label="Onaylamadı" />}
                     </Stack>
                     <Typography variant="body2" sx={{ mt: 0.5 }}>{dt(e.createdAt)} · IP {e.ip ?? '—'}{e.readSeconds != null ? ` · okuma ${e.readSeconds} sn` : ''}{e.scrolledToEnd ? ' · sonuna kadar okundu' : ''}</Typography>
                     <Typography variant="caption" color="text.secondary" display="block">{e.statement}</Typography>
