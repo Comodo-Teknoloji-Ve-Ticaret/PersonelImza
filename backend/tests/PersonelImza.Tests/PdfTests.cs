@@ -47,45 +47,6 @@ public class PdfTests(ApiFactory factory) : IClassFixture<ApiFactory>
         }).GeneratePdf();
     }
 
-    /// <summary>Sıkıştırmasız (büyük) geçerli PNG: boyut sınırını ve fotoğraf işlemeyi gerçekçi dener.</summary>
-    private static byte[] LargePng(int w, int h)
-    {
-        var raw = new byte[(w * 3 + 1) * h];
-        new Random(7).NextBytes(raw);
-        for (var y = 0; y < h; y++) raw[y * (w * 3 + 1)] = 0; // filtre baytı
-        using var z = new MemoryStream();
-        using (var zs = new ZLibStream(z, CompressionLevel.NoCompression, true)) zs.Write(raw);
-        using var png = new MemoryStream();
-        png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
-        void Chunk(string type, byte[] data)
-        {
-            var t = Encoding.ASCII.GetBytes(type);
-            png.Write(BitConverter.GetBytes(System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(data.Length)));
-            png.Write(t);
-            png.Write(data);
-            png.Write(BitConverter.GetBytes(System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(Crc(t.Concat(data).ToArray()))));
-        }
-        var ihdr = new byte[13];
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(ihdr, w);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(4), h);
-        ihdr[8] = 8; ihdr[9] = 2;
-        Chunk("IHDR", ihdr);
-        Chunk("IDAT", z.ToArray());
-        Chunk("IEND", []);
-        return png.ToArray();
-    }
-
-    private static uint Crc(byte[] data)
-    {
-        var crc = 0xFFFFFFFFu;
-        foreach (var b in data)
-        {
-            crc ^= b;
-            for (var k = 0; k < 8; k++) crc = (crc & 1) != 0 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
-        }
-        return ~crc;
-    }
-
     [Fact]
     public async Task Company_pdf_is_stamped_per_employee_signed_and_wet_photos_complete_the_dossier()
     {
@@ -133,7 +94,7 @@ public class PdfTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(S(doc["contentHash"]), Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes))); // imzalanan = gösterilen
         await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/documents/{S(doc["id"])}/approve", new { readToEnd = true, readSeconds = 30 }));
         var fin = await Ok(await c.PostAsync($"/api/sign/{token}/complete/otp", null));
-        await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/complete", new { code = S(fin["devCode"]) }));
+        await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/complete", new { code = S(fin["devCode"]), signature = TestImages.SignatureDataUrl }));
 
         // 4) İK ıslak imzalı kâğıdın fotoğraflarını yükler (biri 2 MB üstü)
         var detail = await Ok(await owner.GetAsync($"/api/processes/{pid}"));
@@ -144,13 +105,13 @@ public class PdfTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var notImage = new MultipartFormDataContent { { new ByteArrayContent("merhaba"u8.ToArray()), "files", "a.jpg" } };
         Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsync($"/api/processes/{pid}/documents/{docId}/wet", notImage)).StatusCode);
 
-        var big = LargePng(1000, 800);
+        var big = TestImages.Png(1000, 800);
         Assert.True(big.Length > 2 * 1024 * 1024);
         var photos = new MultipartFormDataContent
         {
             { new StringContent("Kâğıt nüsha özlük dosyasında."), "note" },
             { new ByteArrayContent(big) { Headers = { ContentType = new("image/png") } }, "files", "sayfa1.png" },
-            { new ByteArrayContent(LargePng(60, 80)) { Headers = { ContentType = new("image/png") } }, "files", "sayfa2.png" },
+            { new ByteArrayContent(TestImages.Png(60, 80)) { Headers = { ContentType = new("image/png") } }, "files", "sayfa2.png" },
         };
         var done = await Ok(await owner.PostAsync($"/api/processes/{pid}/documents/{docId}/wet", photos));
         Assert.Equal("Completed", S(done["status"]));
@@ -167,6 +128,6 @@ public class PdfTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var dossier = await owner.GetByteArrayAsync($"/api/processes/{pid}/pdf");
         using var ms = new MemoryStream(dossier);
         using var pdfDoc = PdfSharp.Pdf.IO.PdfReader.Open(ms, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
-        Assert.Equal(1 + 1 + 3 + 2, pdfDoc.PageCount);
+        Assert.InRange(pdfDoc.PageCount, 1 + 1 + 3 + 2, 2 + 1 + 3 + 2); // tutanak 1-2 sayfa + kimlik sayfası + PDF + 2 fotoğraf
     }
 }

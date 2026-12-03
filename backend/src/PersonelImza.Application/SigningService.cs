@@ -212,17 +212,47 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
         return await otp.IssueAsync(p, OtpPurpose.Complete, null, p.Company!.ShortName, me.Ip, ct);
     }
 
-    public async Task<SignOverview> CompleteAsync(string token, string? session, VerifyRequest req, CancellationToken ct)
+    public const int MaxSignatureBytes = 600 * 1024;
+
+    public async Task<SignOverview> CompleteAsync(string token, string? session, CompleteRequest req, CancellationToken ct)
     {
         var p = await SessionAsync(token, session, false, ct);
         if (p.Documents.Any(d => d.EmployeeSignedAt is null)) throw new BadRequestException("Önce tüm belgeleri onaylayın.");
+        var signature = ParseSignature(req.Signature);
         await otp.VerifyAsync(p, OtpPurpose.Complete, null, req.Code, ct);
         p.EmployeeCompletedAt = Now;
+        var sigHash = Text.Sha256(signature);
+        db.ProcessFiles.Add(new ProcessFile
+        {
+            ProcessId = p.Id, Kind = FileKind.HandSignature, FileName = "personel-imzasi.png", ContentType = "image/png",
+            Data = signature, Sha256 = sigHash, CreatedAt = Now,
+        });
+        // İmza bütün belgelere uygulanır; her belgenin delil kaydına imzanın özeti yazılır.
+        foreach (var d in p.Documents)
+            db.SignatureEvidences.Add(new SignatureEvidence
+            {
+                ProcessId = p.Id, ProcessDocumentId = d.Id, SignerRole = SignerRole.Employee, SignerName = p.Employee!.FullName, Method = SignatureMethod.Approval,
+                CreatedAt = Now, Ip = me.Ip, UserAgent = Text.Clean(me.UserAgent, 300), ContentHash = d.ContentHash, ScrolledToEnd = true,
+                Statement = $"El yazısı imzasını telefonda çizerek ekledi (imza görüntüsü SHA-256 {sigHash[..16]}…) ve son onayı SMS koduyla verdi.",
+            });
         db.AuditLogs.Add(new AuditLog { CompanyId = p.CompanyId, CreatedAt = Now, Action = "sign.employee.completed", Entity = "SigningProcess", EntityId = p.Id.ToString(), Ip = me.Ip });
         await db.SaveChangesAsync(ct);
         await engine.TryCompleteAsync(p, ct);
         await db.SaveChangesAsync(ct);
         return await OverviewAsync(token, session, ct);
+    }
+
+    /// <summary>Çizilen imza: PNG olmalı, boş olmamalı, makul boyutta olmalı.</summary>
+    private static byte[] ParseSignature(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) throw new BadRequestException("Lütfen imzanızı çizin.");
+        var b64 = raw.StartsWith("data:", StringComparison.Ordinal) ? raw[(raw.IndexOf(',') + 1)..] : raw;
+        byte[] data;
+        try { data = Convert.FromBase64String(b64); }
+        catch (FormatException) { throw new BadRequestException("İmza okunamadı. Tekrar çizin."); }
+        if (data.Length > MaxSignatureBytes) throw new BadRequestException("İmza görüntüsü çok büyük.");
+        if (data.Length < 300 || data[0] != 0x89 || data[1] != 0x50 || data[2] != 0x4E || data[3] != 0x47) throw new BadRequestException("İmza okunamadı. Tekrar çizin.");
+        return data;
     }
 
     public async Task<ProcessFile> PdfAsync(string token, string? session, CancellationToken ct)

@@ -8,6 +8,7 @@ import { API_BASE, parseError, request, saveBlob } from '../api/client'
 import type { OtpSent, SignDoc, SignIntro, SignOverview, SignRequestStatus } from '../api/types'
 import { DocumentPreview } from '../app/components/DocumentPreview'
 import { PdfViewer } from '../app/components/PdfViewer'
+import { SignaturePad } from './SignaturePad'
 import { colors } from '../theme'
 
 type View = 'intro' | 'code' | 'list' | 'doc' | 'finish' | 'done'
@@ -295,10 +296,11 @@ function DocView({ doc, index, total, call, simulation, onBack, onDone }: {
 
 function Finish({ overview, call, simulation, onDone, onBack }: { overview: SignOverview; call: Call; simulation: boolean; onDone: (o: SignOverview) => void; onBack: () => void }) {
   const [agree, setAgree] = useState(false)
+  const [signature, setSignature] = useState<string | null>(null)
   const [otp, setOtp] = useState<OtpSent | null>(null)
   const [error, setError] = useState('')
   const send = async () => { setError(''); try { setOtp(await call<OtpSent>('POST', '/complete/otp')) } catch (e) { setError(errText(e)) } }
-  const complete = async (code: string) => { setError(''); try { onDone(await call<SignOverview>('POST', '/complete', { code })) } catch (e) { setError(errText(e)) } }
+  const complete = async (code: string) => { setError(''); try { onDone(await call<SignOverview>('POST', '/complete', { code, signature })) } catch (e) { setError(errText(e)) } }
   const pages = overview.documents.reduce((a, x) => a + x.pageCount, 0)
   if (otp) return (
     <>
@@ -309,11 +311,14 @@ function Finish({ overview, call, simulation, onDone, onBack }: { overview: Sign
   return (
     <Stack spacing={2} sx={{ pt: 3 }}>
       <Typography variant="h1" sx={{ fontSize: 24 }}>Son adım</Typography>
-      <Typography color="text.secondary">{overview.documents.length} belgenin tamamını onayladınız. Onaylarınızı SMS koduyla kesinleştirin.</Typography>
+      <Typography color="text.secondary">{overview.documents.length} belgenin tamamını onayladınız. Son olarak imzanızı çizin ve onaylarınızı SMS koduyla kesinleştirin.</Typography>
+      <Typography variant="subtitle2" sx={{ pt: 1 }}>İmzanız</Typography>
+      <SignaturePad onChange={setSignature} />
+      <Typography variant="caption" color="text.secondary">İmzanız onayladığınız tüm belgelerin her sayfasına eklenir.</Typography>
       <FormControlLabel control={<Checkbox checked={agree} onChange={(e) => setAgree(e.target.checked)} color="secondary" />}
         label={<Typography variant="body2">{overview.documents.length} belgeyi ({pages} sayfa) okuduğumu ve kendi irademle onayladığımı beyan ederim.</Typography>} />
       {error && <Alert severity="error">{error}</Alert>}
-      <Button variant="contained" color="secondary" size="large" disabled={!agree} onClick={send}>Son onay kodunu gönder</Button>
+      <Button variant="contained" color="secondary" size="large" disabled={!agree || !signature} onClick={send}>{signature ? 'Son onay kodunu gönder' : 'Önce imzanızı çizin'}</Button>
       <Button onClick={onBack}>Belgelere dön</Button>
     </Stack>
   )

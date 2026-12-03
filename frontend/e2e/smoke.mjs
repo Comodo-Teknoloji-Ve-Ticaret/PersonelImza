@@ -22,6 +22,17 @@ const validTc = () => {
   const d11 = (d.reduce((a, b) => a + b, 0) + d10) % 10
   return d.join('') + d10 + d11
 }
+/** Kanvasa fare/parmakla imza çizer (iki kıvrımlı çizgi). */
+const drawSignature = async (page) => {
+  const box = await (await page.$('canvas[aria-label^="İmza alanı"]')).boundingBox()
+  await page.mouse.move(box.x + 20, box.y + box.height * 0.6)
+  await page.mouse.down()
+  for (let i = 0; i <= 80; i++) {
+    const t = i / 80
+    await page.mouse.move(box.x + 20 + t * (box.width - 40), box.y + box.height * (0.55 + 0.25 * Math.sin(t * Math.PI * 4)))
+  }
+  await page.mouse.up()
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const clickText = async (page, text, sel = 'button, a, [role=button], label') => {
   const ok = await page.evaluate((text, sel) => {
@@ -147,6 +158,9 @@ try {
   }
   await waitText(phone, 'Son adım')
   await phone.click('input[type=checkbox]')
+  await drawSignature(phone)
+  await waitText(phone, 'İmza alındı')
+  await phone.screenshot({ path: OUT + '08a-signature.png' })
   await clickText(phone, 'Son onay kodunu gönder')
   await waitText(phone, 'Demo ortamı: kod')
   const c3 = await phone.evaluate(() => document.querySelector('.MuiAlert-message b').textContent)

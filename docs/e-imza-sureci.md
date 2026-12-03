@@ -65,7 +65,10 @@ stateDiagram-v2
      - `approve`: onay ve SMS kodlu onay.
      - `mobile`: mobil imza. Başlatılır, sonra durumu sorgulanır.
      - `esign`: e-imza. İmzalanacak veri indirilir, CAdES imzası yüklenir.
-4. **Son onay** (`/complete/otp`, `/complete`)
+4. **El imzası ve son onay** (`/complete/otp`, `/complete`)
+   - Personel telefon ekranına parmağıyla imzasını çizer (PNG, `imza_process_files` türü `HandSignature`).
+   - İmza onay tutanağına, metin belgelerin her sayfasının altına ve şirket PDF'lerinin her sayfasının sağ altına basılır; görüntünün SHA-256 özeti her belgenin delil kaydına yazılır.
+   - Çizilen imza basit elektronik imzadır; güvenli elektronik imzanın (mobil imza / e-imza) yerine geçmez.
    - Personel tüm belgeleri bitirince ikinci bir SMS koduyla bütün onaylarını kesinleştirir.
 5. **İşveren tarafı**
    - Karşı imzalar atılır (`/countersign/...`).

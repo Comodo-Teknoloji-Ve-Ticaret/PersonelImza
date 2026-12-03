@@ -49,7 +49,7 @@ public record ProcessListItem(Guid Id, Guid EmployeeId, string EmployeeName, str
     int DocumentCount, int CompletedCount, int EmployeeDoneCount, DateTime CreatedAt, DateTime ExpiresAt, DateTime? CompletedAt, bool IsExpired, bool IsLocked);
 public record ProcessDetail(Guid Id, EmployeeDto Employee, string PackageName, ProcessStatus Status, DateTime CreatedAt, DateTime ExpiresAt, DateTime? OpenedAt,
     DateTime? VerifiedAt, DateTime? EmployeeCompletedAt, DateTime? CompletedAt, DateTime? CancelledAt, string? CancelReason, bool IsExpired, bool IsLocked,
-    int ReminderCount, bool HasPdf, IReadOnlyList<ProcessDocumentDto> Documents, IReadOnlyList<MessageDto> Messages);
+    int ReminderCount, bool HasPdf, IReadOnlyList<ProcessDocumentDto> Documents, IReadOnlyList<MessageDto> Messages, Guid? HandSignatureFileId);
 public record ProcessDocumentDto(Guid Id, int Order, string Code, string Title, int VersionNo, SignatureMethod Method, DocumentSource Source, bool RequiresEmployerSignature,
     DocumentStatus Status, int PageCount, string ContentHash, DateTime? EmployeeSignedAt, DateTime? EmployerSignedAt, string? WetSignatureNote,
     DateTime? RejectedAt, string? RejectReason, IReadOnlyList<EvidenceDto> Evidences, IReadOnlyList<FileDto> Files);
@@ -79,6 +79,8 @@ public record SignDocumentDto(Guid Id, int Order, string Code, string Title, Sig
     int PageCount, bool EmployeeDone, DocumentStatus Status, DateTime? EmployeeSignedAt, string? Content, string ContentHash, string? LegalNote, string? RejectReason);
 public record ApproveRequest(bool ReadToEnd, int? ReadSeconds, string? Code);
 public record RejectRequest(string? Reason);
+/// <summary>Son onay: SMS kodu + telefonda çizilen imza (PNG, base64 ya da data URL).</summary>
+public record CompleteRequest(string? Code, string? Signature);
 public record BulkProcessRequest(IReadOnlyList<Guid>? EmployeeIds, Guid PackageId, bool SendSms, bool SendEmail);
 public record BulkProcessResult(Guid EmployeeId, string EmployeeName, bool Success, Guid? ProcessId, string? Error);
 public record ImportRowResult(int Row, string Name, string? Phone, string? Error);

@@ -58,7 +58,7 @@ export interface Message {
 export interface ProcessDetail {
   id: string; employee: Employee; packageName: string; status: ProcessStatus; createdAt: string; expiresAt: string; openedAt: string | null
   verifiedAt: string | null; employeeCompletedAt: string | null; completedAt: string | null; cancelledAt: string | null; cancelReason: string | null
-  isExpired: boolean; isLocked: boolean; reminderCount: number; hasPdf: boolean; documents: ProcessDoc[]; messages: Message[]
+  isExpired: boolean; isLocked: boolean; reminderCount: number; hasPdf: boolean; documents: ProcessDoc[]; messages: Message[]; handSignatureFileId: string | null
 }
 export interface CreatedProcess { id: string; link: string; sms: Message | null }
 export interface SignRequestStatus { requestId: string; status: SignReqStatus; error: string | null; isSimulation: boolean; message: string }

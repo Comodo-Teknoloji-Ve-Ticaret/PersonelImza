@@ -196,7 +196,7 @@ public static class Endpoints
         sign.MapPost("/documents/{docId:guid}/esign/simulate", (string token, Guid docId, HttpContext h, SigningService s, CancellationToken ct) =>
             s.SubmitESignAsync(token, Session(h), docId, new ESignSubmit(null), true, ct));
         sign.MapPost("/complete/otp", (string token, HttpContext h, SigningService s, CancellationToken ct) => s.SendCompleteCodeAsync(token, Session(h), ct)).RequireRateLimiting("otp");
-        sign.MapPost("/complete", (string token, VerifyRequest req, HttpContext h, SigningService s, CancellationToken ct) => s.CompleteAsync(token, Session(h), req, ct));
+        sign.MapPost("/complete", (string token, CompleteRequest req, HttpContext h, SigningService s, CancellationToken ct) => s.CompleteAsync(token, Session(h), req, ct));
         sign.MapGet("/pdf", async (string token, HttpContext h, SigningService s, CancellationToken ct) =>
         {
             // PDF bağlantıyla indirilir; oturum anahtarı başlık yerine sorgu dizesinden de kabul edilir.

@@ -126,14 +126,18 @@ public class SignatureEngine(IAppDbContext db, IMobileSignatureGateway mobile, I
         var evidences = await db.SignatureEvidences.Where(e => docIds.Contains(e.ProcessDocumentId)).OrderBy(e => e.CreatedAt).ToListAsync(ct);
         var files = await db.ProcessFiles.Where(f => f.ProcessId == p.Id && (f.Kind == FileKind.DocumentPdf || f.Kind == FileKind.WetScanPdf))
             .Select(f => new { f.ProcessDocumentId, f.Kind, f.Data, f.CreatedAt }).ToListAsync(ct);
+        var hand = await db.ProcessFiles.Where(f => f.ProcessId == p.Id && f.Kind == FileKind.HandSignature).OrderByDescending(f => f.CreatedAt)
+            .Select(f => new { f.Data, f.Sha256, f.CreatedAt }).FirstOrDefaultAsync(ct);
         byte[]? FileOf(Guid docId, FileKind kind) => files.Where(f => f.ProcessDocumentId == docId && f.Kind == kind).OrderByDescending(f => f.CreatedAt).Select(f => f.Data).FirstOrDefault();
         var model = new DossierModel(company.Name, company.Address ?? "", employee.FullName, NationalId.Mask(employee.NationalIdLast2), Phone.Mask(p.PhoneSnapshot),
             employee.Position, p.PackageName, p.Id, p.CreatedAt, p.VerifiedAt, p.CompletedAt ?? Now,
             p.Documents.OrderBy(d => d.Order).Select(d => new DossierDocument(d.Code, d.Title, d.VersionNo, Methods.Label(d.Method), d.RenderedContent, d.ContentHash,
                 evidences.Where(e => e.ProcessDocumentId == d.Id).Select(e => new DossierEvidence(e.SignerName,
-                    e.SignerRole == SignerRole.Employee ? "Personel" : "İşveren", Methods.Label(e.Method), e.CreatedAt, e.Ip, e.Provider,
+                    e.SignerRole == SignerRole.Employee ? "Personel" : "İşveren",
+                    e.Statement.StartsWith("El yazısı imzasını") ? "Çizilen el imzası + SMS son onay" : e.IsRejection ? "Onaylamadı" : Methods.Label(e.Method), e.CreatedAt, e.Ip, e.Provider,
                     e.CertificateSubject is null ? null : $"{e.CertificateSubject} (seri {e.CertificateSerial})", e.IsSimulated)).ToList(),
-                d.WetSignatureNote, FileOf(d.Id, FileKind.DocumentPdf), FileOf(d.Id, FileKind.WetScanPdf))).ToList());
+                d.WetSignatureNote, FileOf(d.Id, FileKind.DocumentPdf), FileOf(d.Id, FileKind.WetScanPdf))).ToList(),
+            hand?.Data, hand?.Sha256, hand?.CreatedAt);
         var bytes = pdf.Dossier(model);
         return new ProcessFile
         {

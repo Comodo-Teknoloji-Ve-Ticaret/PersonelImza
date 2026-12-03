@@ -38,6 +38,8 @@ public enum FileKind
     WetPhoto,
     /// <summary>Islak imza fotoğraflarından üretilen PDF.</summary>
     WetScanPdf,
+    /// <summary>Personelin telefonda parmağıyla çizdiği imza (PNG).</summary>
+    HandSignature,
 }
 
 /// <summary>Belge metni sistemde mi yazılıyor, yoksa şirket kendi PDF'ini mi yüklüyor.</summary>

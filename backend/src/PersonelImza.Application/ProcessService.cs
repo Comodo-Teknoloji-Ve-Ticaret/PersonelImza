@@ -39,7 +39,7 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
                 evs.Where(e => e.ProcessDocumentId == d.Id).Select(ToDto).ToList(),
                 files.Where(f => f.ProcessDocumentId == d.Id).OrderBy(f => f.CreatedAt)
                     .Select(f => new FileDto(f.Id, f.Kind, f.FileName, f.ContentType, f.Size, f.Sha256, f.CreatedAt)).ToList())).ToList(),
-            msgs.Select(MessageMap.ToDto).ToList());
+            msgs.Select(MessageMap.ToDto).ToList(), files.Where(f => f.Kind == FileKind.HandSignature).OrderByDescending(f => f.CreatedAt).Select(f => (Guid?)f.Id).FirstOrDefault());
     }
 
     public async Task<CreatedProcess> CreateAsync(CreateProcessRequest req, CancellationToken ct)

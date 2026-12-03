@@ -123,7 +123,9 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             }
         }
         var final = await Json(await c.PostAsync($"/api/sign/{token}/complete/otp", null));
-        return await Json(await c.PostAsJsonAsync($"/api/sign/{token}/complete", new { code = S(final["devCode"]) }));
+        // İmza çizilmeden son onay verilemez
+        await Json(await c.PostAsJsonAsync($"/api/sign/{token}/complete", new { code = S(final["devCode"]) }), HttpStatusCode.BadRequest);
+        return await Json(await c.PostAsJsonAsync($"/api/sign/{token}/complete", new { code = S(final["devCode"]), signature = TestImages.SignatureDataUrl }));
     }
 
     [Fact]
@@ -194,6 +196,9 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         detail = await Json(await owner.GetAsync($"/api/processes/{pid}"));
         Assert.Equal("Completed", S(detail["status"]));
         Assert.True(detail["hasPdf"]!.GetValue<bool>());
+        Assert.NotNull(detail["handSignatureFileId"]);
+        var sigPng = await owner.GetByteArrayAsync($"/api/processes/{pid}/files/{S(detail["handSignatureFileId"])}");
+        Assert.Equal(0x89, sigPng[0]);
         var evidence = detail["documents"]![0]!["evidences"]!.AsArray();
         Assert.Contains(evidence, e => S(e!["signerRole"]) == "Employer" && e["isSimulated"]!.GetValue<bool>());
 

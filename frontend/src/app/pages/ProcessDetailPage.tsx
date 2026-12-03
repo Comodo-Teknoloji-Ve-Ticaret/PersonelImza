@@ -82,7 +82,7 @@ export default function ProcessDetailPage() {
                   <Box key={e.id} sx={{ bgcolor: colors.ground, borderRadius: 1.5, p: 1.5 }}>
                     <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                       <Typography sx={{ fontWeight: 600 }}>{e.signerRole === 'Employee' ? 'Personel' : 'İşveren'}: {e.signerName}</Typography>
-                      <Chip size="small" label={methodLabel[e.method]} />
+                      <Chip size="small" label={e.statement.startsWith('El yazısı imzasını') ? 'Çizilen el imzası' : methodLabel[e.method]} />
                       {e.isSimulated && <Chip size="small" color="warning" label="Simülasyon — hukuki geçerliliği yok" />}
                       {e.isRejection && <Chip size="small" color="error" label="Onaylamadı" />}
                     </Stack>
@@ -124,6 +124,7 @@ export default function ProcessDetailPage() {
         <Card>
           <CardContent>
             <Typography variant="h6" component="h2">Personel</Typography>
+            {p.handSignatureFileId && <HandSignature processId={p.id} fileId={p.handSignatureFileId} />}
             <Stack spacing={0.5} sx={{ mt: 1 }}>
               <Typography variant="body2">Telefon: {p.employee.phoneDisplay}</Typography>
               <Typography variant="body2">T.C. kimlik: {p.employee.nationalIdMasked}</Typography>
@@ -161,6 +162,24 @@ export default function ProcessDetailPage() {
         onClose={(updated) => { setCountersign(null); if (updated) { setData(updated); notify('İşveren imzası kaydedildi') } else reload() }} />}
       {wet && <WetDialog processId={p.id} doc={wet} onClose={(updated) => { setWet(null); if (updated) { setData(updated); notify('Islak imza işlendi') } }} />}
     </>
+  )
+}
+
+/** Personelin telefonda çizdiği imza (yetkili istekle çekilip gösterilir). */
+function HandSignature({ processId, fileId }: { processId: string; fileId: string }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let u: string | null = null
+    api.get<Blob>(`/processes/${processId}/files/${fileId}`).then((b) => { u = URL.createObjectURL(b); setUrl(u) }).catch(() => {})
+    return () => { if (u) URL.revokeObjectURL(u) }
+  }, [processId, fileId])
+  return (
+    <Box sx={{ my: 1.5 }}>
+      <Typography variant="caption" color="text.secondary">Personelin çizdiği imza</Typography>
+      <Box sx={{ border: `1px solid ${colors.line}`, borderRadius: 1, height: 90, display: 'grid', placeItems: 'center', bgcolor: '#fff', mt: 0.5 }}>
+        {url && <Box component="img" src={url} alt="Personelin imzası" sx={{ maxHeight: 82, maxWidth: '100%' }} />}
+      </Box>
+    </Box>
   )
 }
 
