@@ -39,7 +39,8 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
                 evs.Where(e => e.ProcessDocumentId == d.Id).Select(ToDto).ToList(),
                 files.Where(f => f.ProcessDocumentId == d.Id).OrderBy(f => f.CreatedAt)
                     .Select(f => new FileDto(f.Id, f.Kind, f.FileName, f.ContentType, f.Size, f.Sha256, f.CreatedAt)).ToList())).ToList(),
-            msgs.Select(MessageMap.ToDto).ToList(), files.Where(f => f.Kind == FileKind.HandSignature).OrderByDescending(f => f.CreatedAt).Select(f => (Guid?)f.Id).FirstOrDefault());
+            msgs.Select(MessageMap.ToDto).ToList(), files.Where(f => f.Kind == FileKind.HandSignature).OrderByDescending(f => f.CreatedAt).Select(f => (Guid?)f.Id).FirstOrDefault(),
+            files.Where(f => f.Kind == FileKind.EmployerSignature).OrderByDescending(f => f.CreatedAt).Select(f => (Guid?)f.Id).FirstOrDefault());
     }
 
     public async Task<CreatedProcess> CreateAsync(CreateProcessRequest req, CancellationToken ct)
@@ -285,6 +286,18 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
         if (d.Method is SignatureMethod.MobileSignature or SignatureMethod.ESignature)
             throw new BadRequestException($"Bu belge işveren adına da {Methods.Label(d.Method)} ile imzalanmalı.");
         if (!hasher.Verify(u.PasswordHash, req.Password ?? "")) throw new BadRequestException("Şifre hatalı.");
+        // İşveren imzası bir kez çizilir; sonraki belgelerde aynı imza kullanılır (yeniden çizilirse yenisi geçerli olur).
+        var hasSignature = await db.ProcessFiles.AnyAsync(f => f.ProcessId == p.Id && f.Kind == FileKind.EmployerSignature, ct);
+        if (!string.IsNullOrWhiteSpace(req.Signature))
+        {
+            var png = SigningService.ParseSignature(req.Signature);
+            db.ProcessFiles.Add(new ProcessFile
+            {
+                ProcessId = p.Id, Kind = FileKind.EmployerSignature, FileName = "isveren-imzasi.png", ContentType = "image/png",
+                Data = png, Sha256 = Text.Sha256(png), CreatedAt = guard.Now, CreatedById = u.Id,
+            });
+        }
+        else if (!hasSignature) throw new BadRequestException("Lütfen imzanızı çizin.");
         engine.RecordEvidence(p, d, EmployerSigner(u), SignatureMethod.Approval, SignatureEngine.EmployerStatement);
         guard.Audit("process.countersigned", "SigningProcess", p.Id, d.Code);
         await db.SaveChangesAsync(ct);

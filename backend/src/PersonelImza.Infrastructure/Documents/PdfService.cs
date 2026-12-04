@@ -92,28 +92,31 @@ public class PdfService : IPdfService
     }).GeneratePdf();
 
     /// <summary>Çizilen imzayı her sayfanın sağ altına, kimlik bandının hemen üstüne basar (onaylı dosya için).</summary>
-    private static byte[] StampSignature(byte[] pdf, byte[] png)
+    /// <summary>Yüklenen PDF'in her sayfasına: sağ alta personelin, sol alta işverenin imzası.</summary>
+    private static byte[] StampSignature(byte[] pdf, byte[]? employee, byte[]? employer)
     {
         using var input = new MemoryStream(pdf);
         using var doc = PdfReader.Open(input, PdfDocumentOpenMode.Modify);
-        using var imgStream = new MemoryStream(png);
-        using var img = XImage.FromStream(imgStream);
+        using var empImg = employee is null ? null : XImage.FromStream(new MemoryStream(employee));
+        using var bossImg = employer is null ? null : XImage.FromStream(new MemoryStream(employer));
         var label = new XFont("Arial", 6, XFontStyleEx.Regular);
-        for (var i = 0; i < doc.PageCount; i++)
+        void Box(XGraphics g, XImage img, double x, double y, string text)
         {
-            using var g = XGraphics.FromPdfPage(doc.Pages[i], XGraphicsPdfPageOptions.Append);
-            var w = g.PageSize.Width;
-            var h = g.PageSize.Height;
             const double boxW = 96, boxH = 34;
             var scale = Math.Min(boxW / img.PointWidth, boxH / img.PointHeight);
             var iw = img.PointWidth * scale;
             var ih = img.PointHeight * scale;
-            var x = w - boxW - 12;
-            var y = h - 16 - boxH - 10;
             g.DrawRectangle(new XSolidBrush(XColor.FromArgb(225, 255, 255, 255)), x - 4, y - 2, boxW + 8, boxH + 12);
             g.DrawImage(img, x + (boxW - iw) / 2, y + (boxH - ih) / 2, iw, ih);
             g.DrawLine(new XPen(XColors.Gray, 0.4), x, y + boxH + 1, x + boxW, y + boxH + 1);
-            g.DrawString("Personel imzası", label, XBrushes.DimGray, new XRect(x, y + boxH + 1, boxW, 8), XStringFormats.Center);
+            g.DrawString(text, label, XBrushes.DimGray, new XRect(x, y + boxH + 1, boxW, 8), XStringFormats.Center);
+        }
+        for (var i = 0; i < doc.PageCount; i++)
+        {
+            using var g = XGraphics.FromPdfPage(doc.Pages[i], XGraphicsPdfPageOptions.Append);
+            var y = g.PageSize.Height - 16 - 34 - 10;
+            if (empImg is not null) Box(g, empImg, g.PageSize.Width - 96 - 12, y, "Personel imzası");
+            if (bossImg is not null) Box(g, bossImg, 12, y, "İşveren imzası");
         }
         using var output = new MemoryStream();
         doc.Save(output, false);
@@ -146,7 +149,7 @@ public class PdfService : IPdfService
             if (d.Pdf is { } pdfDoc)
             {
                 parts.Add(EvidenceSheet(m, d));
-                parts.Add(m.HandSignature is { } sig ? StampSignature(pdfDoc, sig) : pdfDoc);
+                parts.Add(m.HandSignature is not null || m.EmployerSignature is not null ? StampSignature(pdfDoc, m.HandSignature, m.EmployerSignature) : pdfDoc);
             }
             if (d.WetScan is { } scan) parts.Add(scan);
         }
@@ -216,6 +219,20 @@ public class PdfService : IPdfService
                             t.Span($"İmza görüntüsünün özeti (SHA-256): {m.HandSignatureHash}. ");
                             t.Span("Bu imza tüm belgelerin her sayfasına basılmıştır. Çizilen imza basit elektronik imzadır; güvenli elektronik imza (mobil imza / e-imza) yerine geçmez.");
                         });
+                    });
+                }
+
+                if (m.EmployerSignature is { } boss)
+                {
+                    col.Item().PaddingTop(4).Row(r =>
+                    {
+                        r.ConstantItem(150).Column(c2 =>
+                        {
+                            c2.Item().Text("İşveren yetkilisinin imzası").FontSize(8).FontColor(Muted);
+                            c2.Item().Height(60).Border(0.5f).BorderColor(Line).Padding(4).Image(boss).FitArea();
+                        });
+                        r.RelativeItem().PaddingLeft(12).AlignMiddle().Text($"{m.EmployerSignerName ?? "İşveren yetkilisi"} karşı onayda ekranda çizdi ve şifresiyle teyit etti. Bu imza tüm belgelerin her sayfasının sol altına basılmıştır.")
+                            .FontSize(8).FontColor(Muted);
                     });
                 }
 
@@ -311,7 +328,14 @@ public class PdfService : IPdfService
     private static void Footer(IContainer c, DossierModel m) =>
         c.Row(r =>
         {
-            r.RelativeItem().AlignBottom().Text($"{m.EmployeeName} · süreç {m.ProcessId.ToString()[..8]}").FontSize(7).FontColor(Muted);
+            // Sol alt: işveren imzası; orta: personel imzası; sağ: sayfa no.
+            if (m.EmployerSignature is { } boss)
+                r.ConstantItem(110).Column(col =>
+                {
+                    col.Item().Height(30).AlignCenter().Image(boss).FitArea();
+                    col.Item().BorderTop(0.5f).BorderColor(Line).AlignCenter().Text(m.EmployerSignerName is { } n ? $"İşveren imzası · {n}" : "İşveren imzası").FontSize(6).FontColor(Muted);
+                });
+            r.RelativeItem().AlignBottom().PaddingLeft(m.EmployerSignature is null ? 0 : 8).Text($"{m.EmployeeName} · süreç {m.ProcessId.ToString()[..8]}").FontSize(7).FontColor(Muted);
             if (m.HandSignature is { } sig)
                 r.ConstantItem(110).Column(col =>
                 {

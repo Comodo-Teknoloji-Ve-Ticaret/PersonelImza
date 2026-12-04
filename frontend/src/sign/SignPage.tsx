@@ -179,7 +179,11 @@ type Call = <T>(method: string, path: string, body?: unknown) => Promise<T>
 
 /** Belgelerdeki boşluklar: her bilgi bir kez sorulur, geçtiği tüm belgelere yazılır. */
 function FormView({ fields, call, onDone, onBack }: { fields: FormField[]; call: Call; onDone: (o: SignOverview) => void; onBack?: () => void }) {
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.label, f.value ?? ''])))
+  const today = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.label, f.value ?? (f.isDate ? today : '')])))
+  // Tarih alanları gg.aa.yyyy saklanır; telefonda tarih seçici (yyyy-aa-gg) ile girilir.
+  const toIso = (v: string) => { const m = v.match(/^(\d{2})\.(\d{2})\.(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : '' }
+  const fromIso = (v: string) => { const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}.${m[2]}.${m[1]}` : '' }
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [touched, setTouched] = useState(false)
@@ -195,7 +199,12 @@ function FormView({ fields, call, onDone, onBack }: { fields: FormField[]; call:
       <Typography variant="h1" sx={{ fontSize: 24 }}>Önce bilgilerinizi doldurun</Typography>
       <Typography color="text.secondary">Bu bilgiler sözleşmelerdeki boş yerlere yazılacak. Her bilgiyi bir kez girmeniz yeterli; geçtiği bütün belgelere otomatik eklenir.</Typography>
       <Stack spacing={2} sx={{ bgcolor: '#fff', border: `1px solid ${colors.line}`, borderRadius: 2, p: 2 }}>
-        {fields.map((f) => (
+        {fields.map((f) => f.isDate ? (
+          <TextField key={f.label} id={`f-${f.label}`} label={f.label} type="date" value={toIso(values[f.label] ?? '')} required fullWidth
+            error={touched && !values[f.label]?.trim()} slotProps={{ inputLabel: { shrink: true } }}
+            helperText={f.documents.length > 1 ? `${f.documents.length} belgede geçiyor` : f.documents[0]}
+            onChange={(e) => setValues((v) => ({ ...v, [f.label]: fromIso(e.target.value) }))} />
+        ) : (
           <TextField key={f.label} id={`f-${f.label}`} label={f.label} value={values[f.label] ?? ''} required fullWidth
             multiline={f.multiline} minRows={f.multiline ? 2 : undefined}
             error={touched && !values[f.label]?.trim()}

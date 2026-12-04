@@ -6,4 +6,4 @@ Yukarıdaki Hizmet Verenlerin Kişisel Verilerinin İşlenmesine İlişkin Aydı
 
 “Hizmet Verenlerin Kişisel Verilerinin İşlenmesine İlişkin Aydınlatma Metni”nde belirtilenler doğrultusunda belirtilen hususlarda herhangi bir etki altında kalmaksızın açık bir şekilde rıza gösterdiğimi kabul, beyan ve taahhüt ederim.
 
-Ad soyad: {{ad_soyad}} · Tarih: {{bugun}}
+Ad soyad: {{ad_soyad}} · Tarih: [[Sözleşme tarihi|tarih]]

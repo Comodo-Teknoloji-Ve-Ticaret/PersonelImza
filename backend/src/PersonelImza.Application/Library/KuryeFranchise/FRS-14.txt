@@ -3,12 +3,12 @@ Eren Selamet Tuluk Taşımacılık ünvanlı iş yerinde İşçi Sağlığı ve 
 Çalışanın adı soyadı: {{ad_soyad}} · Çalıştığı bölüm: Operasyon · Görevi: Kurye
 
 | No | Malzemenin cinsi | Miktarı | Teslim tarihi |
-| 1 | Kask (kendimin) | [[Kask (kendimin) adedi]] | {{bugun}} |
-| 2 | Römork / çanta / kutu | [[Römork / çanta / kutu adedi]] | {{bugun}} |
-| 3 | Polar / hırka | [[Polar / hırka adedi]] | {{bugun}} |
-| 4 | T-shirt | [[T-shirt adedi]] | {{bugun}} |
-| 5 | Korumalı mont | [[Korumalı mont adedi]] | {{bugun}} |
-| 6 | Yağmurluk | [[Yağmurluk adedi]] | {{bugun}} |
-| 7 | Korumalı pantolon | [[Korumalı pantolon adedi]] | {{bugun}} |
+| 1 | Kask (kendimin) | [[Kask (kendimin) adedi]] | [[Sözleşme tarihi|tarih]] |
+| 2 | Römork / çanta / kutu | [[Römork / çanta / kutu adedi]] | [[Sözleşme tarihi|tarih]] |
+| 3 | Polar / hırka | [[Polar / hırka adedi]] | [[Sözleşme tarihi|tarih]] |
+| 4 | T-shirt | [[T-shirt adedi]] | [[Sözleşme tarihi|tarih]] |
+| 5 | Korumalı mont | [[Korumalı mont adedi]] | [[Sözleşme tarihi|tarih]] |
+| 6 | Yağmurluk | [[Yağmurluk adedi]] | [[Sözleşme tarihi|tarih]] |
+| 7 | Korumalı pantolon | [[Korumalı pantolon adedi]] | [[Sözleşme tarihi|tarih]] |
 
 Teslim eden: İş güvenliği uzmanı ve işveren / işveren vekili

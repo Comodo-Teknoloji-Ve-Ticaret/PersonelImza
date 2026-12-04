@@ -49,7 +49,7 @@ public record ProcessListItem(Guid Id, Guid EmployeeId, string EmployeeName, str
     int DocumentCount, int CompletedCount, int EmployeeDoneCount, DateTime CreatedAt, DateTime ExpiresAt, DateTime? CompletedAt, bool IsExpired, bool IsLocked);
 public record ProcessDetail(Guid Id, EmployeeDto Employee, string PackageName, ProcessStatus Status, DateTime CreatedAt, DateTime ExpiresAt, DateTime? OpenedAt,
     DateTime? VerifiedAt, DateTime? EmployeeCompletedAt, DateTime? CompletedAt, DateTime? CancelledAt, string? CancelReason, bool IsExpired, bool IsLocked,
-    int ReminderCount, bool HasPdf, IReadOnlyList<ProcessDocumentDto> Documents, IReadOnlyList<MessageDto> Messages, Guid? HandSignatureFileId);
+    int ReminderCount, bool HasPdf, IReadOnlyList<ProcessDocumentDto> Documents, IReadOnlyList<MessageDto> Messages, Guid? HandSignatureFileId, Guid? EmployerSignatureFileId = null);
 public record ProcessDocumentDto(Guid Id, int Order, string Code, string Title, int VersionNo, SignatureMethod Method, DocumentSource Source, bool RequiresEmployerSignature,
     DocumentStatus Status, int PageCount, string ContentHash, DateTime? EmployeeSignedAt, DateTime? EmployerSignedAt, string? WetSignatureNote,
     DateTime? RejectedAt, string? RejectReason, IReadOnlyList<EvidenceDto> Evidences, IReadOnlyList<FileDto> Files);
@@ -62,7 +62,7 @@ public record CreatedProcess(Guid Id, string Link, MessageDto? Sms);
 public record CancelRequest(string? Reason);
 public record WetSignatureRequest(string? Note);
 public record CountersignStart(Guid RequestId, string Method, string? DataToSignBase64, string Message);
-public record CountersignApproval(string? Password);
+public record CountersignApproval(string? Password, string? Signature = null);
 public record ESignSubmit(string? SignatureBase64);
 
 public record MessageDto(Guid Id, MessageChannel Channel, string To, string? Subject, string Body, MessageStatus Status, string Provider, string? Error, DateTime CreatedAt);
@@ -75,7 +75,7 @@ public record VerifyRequest(string? Code);
 public record SignSession(string SessionToken, int ExpiresInSeconds);
 public record SignOverview(string CompanyName, string EmployeeName, string PackageName, ProcessStatus Status, DateTime? EmployeeCompletedAt,
     bool CanComplete, bool HasPdf, IReadOnlyList<SignDocumentDto> Documents, IReadOnlyList<FormFieldDto> Form, bool FormDone, bool FormLocked);
-public record FormFieldDto(string Label, bool Multiline, string? Value, IReadOnlyList<string> Documents);
+public record FormFieldDto(string Label, bool Multiline, string? Value, IReadOnlyList<string> Documents, bool IsDate = false);
 public record FormRequest(Dictionary<string, string?>? Values);
 public record SignDocumentDto(Guid Id, int Order, string Code, string Title, SignatureMethod Method, string MethodLabel, DocumentSource Source, bool RequiresEmployerSignature,
     int PageCount, bool EmployeeDone, DocumentStatus Status, DateTime? EmployeeSignedAt, string? Content, string ContentHash, string? LegalNote, string? RejectReason);

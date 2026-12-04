@@ -56,8 +56,12 @@ public class FormTests(ApiFactory factory) : IClassFixture<ApiFactory>
         {
             "Vergi dairesi" => vd,
             "Adres" => "Kepez Mah. 1. Sk. No:3\nAntalya",
+            _ when f!["isDate"]!.GetValue<bool>() => "04.12.2026",
             _ => f!["value"]?.GetValue<string>() ?? "12",
         });
+        Assert.True(form.First(f => S(f!["label"]) == "Sözleşme tarihi")!["isDate"]!.GetValue<bool>());
+        var badDate = Values("Düden"); badDate["Sözleşme tarihi"] = "yarın";
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"/api/sign/{token}/form", new { values = badDate })).StatusCode);
         var saved = await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/form", new { values = Values("Yanlış VD") }));
         saved = await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/form", new { values = Values("Düden") })); // onaydan önce düzeltilebilir
         Assert.True(saved["formDone"]!.GetValue<bool>());
@@ -73,5 +77,18 @@ public class FormTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var final = await Ok(await c.PostAsync($"/api/sign/{token}/complete/otp", null));
         var done = await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/complete", new { code = S(final["devCode"]), signature = TestImages.SignatureDataUrl }));
         Assert.NotNull(done["employeeCompletedAt"]);
+        Assert.Contains("arasında 04.12.2026 tarihinde imzalanmıştır", S(done["documents"]!.AsArray().First(d => S(d!["code"]) == "FRS-01")!["content"]));
+
+        // İşveren karşı onayı: ilk belgede imza çizmek zorunlu, sonrakilerde aynı imza kullanılır
+        var pid = S(created["id"]);
+        var awaiting = (await Ok(await owner.GetAsync($"/api/processes/{pid}")))["documents"]!.AsArray().Where(d => S(d!["status"]) == "AwaitingEmployer").Select(d => S(d!["id"])).ToList();
+        Assert.Equal(8, awaiting.Count);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync($"/api/processes/{pid}/documents/{awaiting[0]}/countersign/approve", new { password = "Demo2026!guvenli" })).StatusCode);
+        var detail = await Ok(await owner.PostAsJsonAsync($"/api/processes/{pid}/documents/{awaiting[0]}/countersign/approve", new { password = "Demo2026!guvenli", signature = TestImages.SignatureDataUrl }));
+        Assert.NotNull(detail["employerSignatureFileId"]);
+        foreach (var id in awaiting.Skip(1))
+            detail = await Ok(await owner.PostAsJsonAsync($"/api/processes/{pid}/documents/{id}/countersign/approve", new { password = "Demo2026!guvenli" }));
+        Assert.Equal("Completed", S(detail["status"]));
+        Assert.True(detail["hasPdf"]!.GetValue<bool>());
     }
 }

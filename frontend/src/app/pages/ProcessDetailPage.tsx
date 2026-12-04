@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, download, saveBlob } from '../../api/client'
 import type { CreatedProcess, FileItem, ProcessDetail, ProcessDoc, SetupStatus, SignRequestStatus } from '../../api/types'
+import { SignaturePad } from '../../sign/SignaturePad'
 import { colors } from '../../theme'
 import { useAuth } from '../auth'
 import { Loading } from '../components/Loading'
@@ -21,6 +22,7 @@ export default function ProcessDetailPage() {
   const setup = useLoad(() => api.get<SetupStatus>('/setup-status'))
   const [link, setLink] = useState<CreatedProcess | null>(null)
   const [countersign, setCountersign] = useState<ProcessDoc | null>(null)
+  const [countersignAll, setCountersignAll] = useState<ProcessDoc[]>([])
   const [wet, setWet] = useState<ProcessDoc | null>(null)
 
   if (error) return <Alert severity="error">{error}</Alert>
@@ -48,7 +50,13 @@ export default function ProcessDetailPage() {
 
       {p.isLocked && <Alert severity="error" sx={{ mb: 2 }}>Çok fazla hatalı kod denemesi nedeniyle link kilitlendi. Personelle konuşup yeni link gönderin.</Alert>}
       {p.isExpired && open && <Alert severity="warning" sx={{ mb: 2 }}>Linkin süresi doldu ({dt(p.expiresAt)}). Yeni link gönderebilirsiniz.</Alert>}
-      {p.status === 'AwaitingEmployer' && <Alert severity="info" sx={{ mb: 2 }}>Personel kendi tarafını tamamladı. Aşağıda işveren imzası bekleyen belgeleri imzalayın.</Alert>}
+      {p.status === 'AwaitingEmployer' && (() => {
+        const pending = p.documents.filter((x) => x.requiresEmployerSignature && !x.employerSignedAt && x.employeeSignedAt && (x.method === 'Approval' || x.method === 'SmsOtp'))
+        return <Alert severity="info" sx={{ mb: 2 }} action={pending.length > 1 && user?.canCountersign
+          ? <Button color="inherit" variant="outlined" size="small" onClick={() => { setCountersignAll(pending.slice(1)); setCountersign(pending[0]) }}>{pending.length} belgeyi tek seferde imzala</Button> : undefined}>
+          Personel kendi tarafını tamamladı. Aşağıda işveren imzası bekleyen belgeleri imzalayın.
+        </Alert>
+      })()}
       {p.status === 'Rejected' && <Alert severity="error" sx={{ mb: 2 }}>Personel bazı belgeleri onaylamadı. Gerekçesi aşağıda ilgili belgede. Personelle görüşün; belge metnini düzeltip yeniden göndermek için süreci iptal edip yeni gönderim yapabilirsiniz.</Alert>}
       {p.status === 'Cancelled' && <Alert severity="info" sx={{ mb: 2 }}>Süreç {dt(p.cancelledAt)} tarihinde iptal edildi. {p.cancelReason}</Alert>}
 
@@ -125,6 +133,7 @@ export default function ProcessDetailPage() {
           <CardContent>
             <Typography variant="h6" component="h2">Personel</Typography>
             {p.handSignatureFileId && <HandSignature processId={p.id} fileId={p.handSignatureFileId} />}
+            {p.employerSignatureFileId && <HandSignature processId={p.id} fileId={p.employerSignatureFileId} label="İşveren yetkilisinin imzası" />}
             <Stack spacing={0.5} sx={{ mt: 1 }}>
               <Typography variant="body2">Telefon: {p.employee.phoneDisplay}</Typography>
               <Typography variant="body2">T.C. kimlik: {p.employee.nationalIdMasked}</Typography>
@@ -158,15 +167,15 @@ export default function ProcessDetailPage() {
       </Box>
 
       {link && <LinkDialog link={link} onClose={() => setLink(null)} />}
-      {countersign && <CountersignDialog processId={p.id} doc={countersign} simulation={!!setup.data?.simulationAllowed}
-        onClose={(updated) => { setCountersign(null); if (updated) { setData(updated); notify('İşveren imzası kaydedildi') } else reload() }} />}
+      {countersign && <CountersignDialog processId={p.id} doc={countersign} more={countersignAll} hasSignature={!!p.employerSignatureFileId} simulation={!!setup.data?.simulationAllowed}
+        onClose={(updated) => { setCountersign(null); setCountersignAll([]); if (updated) { setData(updated); notify('İşveren imzası kaydedildi') } else reload() }} />}
       {wet && <WetDialog processId={p.id} doc={wet} onClose={(updated) => { setWet(null); if (updated) { setData(updated); notify('Islak imza işlendi') } }} />}
     </>
   )
 }
 
 /** Personelin telefonda çizdiği imza (yetkili istekle çekilip gösterilir). */
-function HandSignature({ processId, fileId }: { processId: string; fileId: string }) {
+function HandSignature({ processId, fileId, label = 'Personelin çizdiği imza' }: { processId: string; fileId: string; label?: string }) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     let u: string | null = null
@@ -175,9 +184,9 @@ function HandSignature({ processId, fileId }: { processId: string; fileId: strin
   }, [processId, fileId])
   return (
     <Box sx={{ my: 1.5 }}>
-      <Typography variant="caption" color="text.secondary">Personelin çizdiği imza</Typography>
+      <Typography variant="caption" color="text.secondary">{label}</Typography>
       <Box sx={{ border: `1px solid ${colors.line}`, borderRadius: 1, height: 90, display: 'grid', placeItems: 'center', bgcolor: '#fff', mt: 0.5 }}>
-        {url && <Box component="img" src={url} alt="Personelin imzası" sx={{ maxHeight: 82, maxWidth: '100%' }} />}
+        {url && <Box component="img" src={url} alt={label} sx={{ maxHeight: 82, maxWidth: '100%' }} />}
       </Box>
     </Box>
   )
@@ -279,7 +288,9 @@ function WetDialog({ processId, doc, onClose }: { processId: string; doc: Proces
 }
 
 /** İşveren karşı imzası: mobil imza (telefona onay), e-imza (imza dosyası yükleme) veya şifreyle onay. */
-function CountersignDialog({ processId, doc, simulation, onClose }: { processId: string; doc: ProcessDoc; simulation: boolean; onClose: (p?: ProcessDetail) => void }) {
+function CountersignDialog({ processId, doc, more = [], hasSignature, simulation, onClose }: { processId: string; doc: ProcessDoc; more?: ProcessDoc[]; hasSignature: boolean; simulation: boolean; onClose: (p?: ProcessDetail) => void }) {
+  const [signature, setSignature] = useState<string | null>(null)
+  const [redraw, setRedraw] = useState(!hasSignature)
   const base = `/processes/${processId}/documents/${doc.id}/countersign`
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -301,7 +312,12 @@ function CountersignDialog({ processId, doc, simulation, onClose }: { processId:
   const run = async (fn: () => Promise<void>) => { setBusy(true); setError(''); try { await fn() } catch (e) { setError(errText(e)) } finally { setBusy(false) } }
 
   const mobile = () => run(async () => { const r = await api.post<SignRequestStatus>(`${base}/mobile`); setReq(r); if (r.status === 'Pending') poll(r) })
-  const approve = () => run(async () => onClose(await api.post<ProcessDetail>(`${base}/approve`, { password })))
+  const approve = () => run(async () => {
+    // Toplu imza: ilk belgede çizilen imza kaydedilir, kalan belgeler aynı imza ve şifreyle onaylanır.
+    let last = await api.post<ProcessDetail>(`${base}/approve`, { password, signature: redraw ? signature : null })
+    for (const d of more) last = await api.post<ProcessDetail>(`/processes/${processId}/documents/${d.id}/countersign/approve`, { password })
+    onClose(last)
+  })
   const esignData = () => run(async () => {
     const r = await api.get<{ dataBase64: string; fileName: string }>(`${base}/esign`)
     saveBlob(new Blob([Uint8Array.from(atob(r.dataBase64), (c) => c.charCodeAt(0))], { type: 'text/plain' }), r.fileName)
@@ -316,7 +332,7 @@ function CountersignDialog({ processId, doc, simulation, onClose }: { processId:
 
   return (
     <Dialog open onClose={() => onClose()} fullWidth maxWidth="sm">
-      <DialogTitle>İşveren adına imza: {doc.title}</DialogTitle>
+      <DialogTitle>{more.length ? `İşveren adına imza: ${more.length + 1} belge` : `İşveren adına imza: ${doc.title}`}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           {doc.method === 'MobileSignature' && (
@@ -337,6 +353,18 @@ function CountersignDialog({ processId, doc, simulation, onClose }: { processId:
             </>
           )}
           {(doc.method === 'Approval' || doc.method === 'SmsOtp') && (
+            <>
+              {redraw ? (
+                <Box>
+                  <Typography variant="body2" sx={{ mb: 1 }}>İmzanızı çizin. Bu imza tüm belgelerin her sayfasının sol altına basılır; bu süreçteki diğer belgelerde tekrar sormayız.</Typography>
+                  <SignaturePad onChange={setSignature} />
+                </Box>
+              ) : (
+                <Alert severity="success" action={<Button size="small" onClick={() => setRedraw(true)}>Yeniden çiz</Button>}>Daha önce çizdiğiniz imza kullanılacak.</Alert>
+              )}
+            </>
+          )}
+          {(doc.method === 'Approval' || doc.method === 'SmsOtp') && (
             <TextField id="cs-pw" label="Şifreniz" type="password" value={password} onChange={(e) => setPassword(e.target.value)} helperText="Onayınızı şifrenizle teyit edin" autoComplete="current-password" />
           )}
           {error && <Alert severity="error">{error}</Alert>}
@@ -345,7 +373,7 @@ function CountersignDialog({ processId, doc, simulation, onClose }: { processId:
       <DialogActions>
         <Button onClick={() => onClose()}>Kapat</Button>
         {doc.method === 'MobileSignature' && (!req || req.status !== 'Pending') && <Button variant="contained" color="error" onClick={mobile} disabled={busy}>Mobil imza ile imzala</Button>}
-        {(doc.method === 'Approval' || doc.method === 'SmsOtp') && <Button variant="contained" onClick={approve} disabled={busy || !password}>İmzala</Button>}
+        {(doc.method === 'Approval' || doc.method === 'SmsOtp') && <Button variant="contained" onClick={approve} disabled={busy || !password || (redraw && !signature)}>İmzala</Button>}
       </DialogActions>
     </Dialog>
   )

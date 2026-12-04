@@ -10,7 +10,7 @@ Adresi: [[Sürücünün adresi|uzun]]
 
 Cep telefonu: [[Sürücünün cep telefonu=telefon]]
 
-Sürücü belgesi veriliş tarihi: [[Sürücü belgesi veriliş tarihi]]
+Sürücü belgesi veriliş tarihi: [[Sürücü belgesi veriliş tarihi|tarih]]
 
 Sürücü sicil numarası: [[Sürücü sicil numarası]]
 
@@ -22,4 +22,4 @@ Sürücü sicil numarası: [[Sürücü sicil numarası]]
 
 6. EK – 3 kısmında bulunan belgenin aslı Eren Selamet Tuluk’te kalacak, aslı gibidir yapılmış onaylı bir örneği Firma ile paylaşılacaktır.
 
-7. İşbu belge Taraflar arasında {{bugun}} tarihinde imzalanmıştır.
+7. İşbu belge Taraflar arasında [[Sözleşme tarihi|tarih]] tarihinde imzalanmıştır.

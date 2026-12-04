@@ -58,7 +58,7 @@ export interface Message {
 export interface ProcessDetail {
   id: string; employee: Employee; packageName: string; status: ProcessStatus; createdAt: string; expiresAt: string; openedAt: string | null
   verifiedAt: string | null; employeeCompletedAt: string | null; completedAt: string | null; cancelledAt: string | null; cancelReason: string | null
-  isExpired: boolean; isLocked: boolean; reminderCount: number; hasPdf: boolean; documents: ProcessDoc[]; messages: Message[]; handSignatureFileId: string | null
+  isExpired: boolean; isLocked: boolean; reminderCount: number; hasPdf: boolean; documents: ProcessDoc[]; messages: Message[]; handSignatureFileId: string | null; employerSignatureFileId: string | null
 }
 export interface CreatedProcess { id: string; link: string; sms: Message | null }
 export interface SignRequestStatus { requestId: string; status: SignReqStatus; error: string | null; isSimulation: boolean; message: string }
@@ -89,7 +89,7 @@ export interface SignOverview {
   canComplete: boolean; hasPdf: boolean; documents: SignDoc[]
   form: FormField[]; formDone: boolean; formLocked: boolean
 }
-export interface FormField { label: string; multiline: boolean; value: string | null; documents: string[] }
+export interface FormField { label: string; multiline: boolean; value: string | null; documents: string[]; isDate: boolean }
 
 export interface BulkResult { employeeId: string; employeeName: string; success: boolean; processId: string | null; error: string | null }
 export interface ImportResult { total: number; valid: number; created: number; dryRun: boolean; rows: { row: number; name: string; phone: string | null; error: string | null }[] }

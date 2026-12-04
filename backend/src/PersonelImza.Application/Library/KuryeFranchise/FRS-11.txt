@@ -12,7 +12,7 @@ Vergi dairesi: [[Vergi dairesi]] · VKN: [[Vergi kimlik no (VKN)]]
 Adres: [[Adres|uzun]]
 E-posta: [[E-posta]]
 
-arasında {{bugun}} tarihinde imzalanmıştır.
+arasında [[Sözleşme tarihi|tarih]] tarihinde imzalanmıştır.
 
 Eren Selamet Tuluk ve Firma ayrı ayrı “Taraf”, birlikte “Taraflar” olarak anılacaklardır.
 

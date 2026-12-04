@@ -40,6 +40,8 @@ public enum FileKind
     WetScanPdf,
     /// <summary>Personelin telefonda parmağıyla çizdiği imza (PNG).</summary>
     HandSignature,
+    /// <summary>İşveren yetkilisinin karşı onayda çizdiği imza (PNG); her sayfanın sol altına basılır.</summary>
+    EmployerSignature,
 }
 
 /// <summary>Belge metni sistemde mi yazılıyor, yoksa şirket kendi PDF'ini mi yüklüyor.</summary>

@@ -44,4 +44,4 @@ Bu talimatta yer almayan olaylarda ise bu talimat emsal alınarak uyarı süreci
 | Motor Operasyon | Kask Kıyafet düzeni ve Temizliği | 2000 | Kurye Eren Selamet Tuluk Marka imajını koruyacak şekilde ekipman/kıyafetlerinin düzen ve temizliğinden sorumludur. | 1. ve 2. tekrarda Cezai bedel yansıtılır. Savunması alınarak uyarı yapılır. 3. tekrarda cezası yansıtılıp sözleşmesi fesih edilir.
 | Motor Operasyon | Saç ve Sakal Traşı Temizliği | 1500 | Kurye Eren Selamet Tuluk Marka imajını koruyacak şekilde saç ve sakal traşı olmalı, temiz ve bakımlı olmalıdır. | 1. ve 2. tekrarda Cezai bedel yansıtılır. Savunması alınarak uyarı yapılır. 3. tekrarda cezası yansıtılıp sözleşmesi fesih edilir.
 
-Ad soyad: {{ad_soyad}} · Tarih: {{bugun}}
+Ad soyad: {{ad_soyad}} · Tarih: [[Sözleşme tarihi|tarih]]

@@ -115,7 +115,8 @@ public record DossierDocument(string Code, string Title, int VersionNo, string M
 public record DossierEvidence(string Signer, string Role, string Method, DateTime At, string? Ip, string? Provider, string? Certificate, bool Simulated);
 public record DossierModel(string CompanyName, string CompanyAddress, string EmployeeName, string NationalIdMasked, string Phone, string? Position,
     string PackageName, Guid ProcessId, DateTime SentAt, DateTime? VerifiedAt, DateTime CompletedAt, IReadOnlyList<DossierDocument> Documents,
-    byte[]? HandSignature = null, string? HandSignatureHash = null, DateTime? HandSignedAt = null);
+    byte[]? HandSignature = null, string? HandSignatureHash = null, DateTime? HandSignedAt = null,
+    byte[]? EmployerSignature = null, string? EmployerSignerName = null);
 
 /// <summary>Personele özel PDF'in her sayfasının altına basılan kimlik bandı.</summary>
 public record IdentityStamp(string CompanyName, string EmployeeName, string NationalId, string? Position, string? StartDate, string DocumentCode, string SentDate);

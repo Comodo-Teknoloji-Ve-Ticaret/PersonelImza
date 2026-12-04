@@ -57,6 +57,6 @@
 
 5 - Firma, işbu Eren Selamet Tuluk Taşımacılık Kalite Standartları Taahhütnamesi’nin Eren Selamet Tuluk Taşımacılık tarafından herhangi bir bildirimde bulunulmadan kısmen veya tamamen değiştirilebileceğini, kaldırılabileceğini ya da askıya alınabileceğini kabul eder. Firma; Franchise Sözleşmesi yürürlükte kaldıkça değiştirilen, tekrar yayımlanan, yeniden uygulanmasına karar verilen ya da Eren Selamet Tuluk Taşımacılık Kalite Standartları Taahhütnamesi’nin yerine geçmesi amacıyla uygulamaya konulan tüm taahhütnameleri herhangi bir itirazda bulunmadan tamamen kabul edeceğini taahhüt eder.
 
-- İşbu Eren Selamet Tuluk Taşımacılık Kalite Standartları Taahhütnamesi Firma tarafından Eren Selamet Tuluk Taşımacılık yöneticileri ile Firma tarafından {{bugun}} tarihinde imza altına alınmıştır.
+- İşbu Eren Selamet Tuluk Taşımacılık Kalite Standartları Taahhütnamesi Firma tarafından Eren Selamet Tuluk Taşımacılık yöneticileri ile Firma tarafından [[Sözleşme tarihi|tarih]] tarihinde imza altına alınmıştır.
 
 Taahhüt eden Firma: [[Adı soyadı / unvanı=ad_soyad]]

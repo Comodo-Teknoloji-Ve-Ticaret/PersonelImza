@@ -119,7 +119,7 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
                 var i = result.FindIndex(r => r.Label == f.Label);
                 if (i >= 0) { result[i] = result[i] with { Documents = [.. result[i].Documents, d.Code] }; continue; }
                 var value = saved.GetValueOrDefault(f.Label) ?? (f.Prefill is { } k ? system.GetValueOrDefault(k) : null);
-                result.Add(new FormFieldDto(f.Label, f.Multiline, value, [d.Code]));
+                result.Add(new FormFieldDto(f.Label, f.Multiline, value, [d.Code], f.IsDate));
             }
         return result;
     }
@@ -139,6 +139,8 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
             if (string.IsNullOrEmpty(v)) { missing.Add(f.Label); continue; }
             if (v.Length > (f.Multiline ? FormFields.MaxLongLength : FormFields.MaxLength)) throw new BadRequestException($"\"{f.Label}\" çok uzun.");
             if (v.Any(c => char.IsControl(c) && c != '\n' && c != '\r')) throw new BadRequestException($"\"{f.Label}\" geçersiz karakter içeriyor.");
+            if (f.IsDate && !DateOnly.TryParseExact(v, "dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _))
+                throw new BadRequestException($"\"{f.Label}\" gg.aa.yyyy biçiminde bir tarih olmalı.");
             values[f.Label] = f.Multiline ? v.ReplaceLineEndings("\n") : v;
         }
         if (missing.Count > 0) throw new BadRequestException("Doldurulmamış alanlar: " + string.Join(", ", missing));
@@ -301,7 +303,7 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
     }
 
     /// <summary>Çizilen imza: PNG olmalı, boş olmamalı, makul boyutta olmalı.</summary>
-    private static byte[] ParseSignature(string? raw)
+    public static byte[] ParseSignature(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) throw new BadRequestException("Lütfen imzanızı çizin.");
         var b64 = raw.StartsWith("data:", StringComparison.Ordinal) ? raw[(raw.IndexOf(',') + 1)..] : raw;
