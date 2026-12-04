@@ -5,13 +5,13 @@ import CancelIcon from '@mui/icons-material/Cancel'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { API_BASE, parseError, request, saveBlob } from '../api/client'
-import type { OtpSent, SignDoc, SignIntro, SignOverview, SignRequestStatus } from '../api/types'
+import type { FormField, OtpSent, SignDoc, SignIntro, SignOverview, SignRequestStatus } from '../api/types'
 import { DocumentPreview } from '../app/components/DocumentPreview'
 import { PdfViewer } from '../app/components/PdfViewer'
 import { SignaturePad } from './SignaturePad'
 import { colors } from '../theme'
 
-type View = 'intro' | 'code' | 'list' | 'doc' | 'finish' | 'done'
+type View = 'intro' | 'code' | 'form' | 'list' | 'doc' | 'finish' | 'done'
 const errText = (e: unknown) => (e instanceof Error ? e.message : 'Bir hata oluştu.')
 
 /** Personelin SMS'teki linkten açtığı ekran. Telefona göre tasarlandı; uygulama veya hesap gerekmez. */
@@ -42,7 +42,7 @@ export default function SignPage() {
     try {
       const o = await call<SignOverview>('GET', '/documents')
       setOverview(o)
-      setView(o.employeeCompletedAt ? 'done' : o.canComplete ? 'finish' : 'list')
+      setView(o.employeeCompletedAt ? 'done' : !o.formDone ? 'form' : o.canComplete ? 'finish' : 'list')
     } catch (e) {
       const status = (e as { status?: number }).status
       if (status === 401) { setSession(null); try { sessionStorage.removeItem(storeKey) } catch { /* yok say */ } setView('intro') }
@@ -99,11 +99,26 @@ export default function SignPage() {
 
       {!session && view === 'code' && <CodeForm title="Telefonunuza gelen kod" sentTo={otp?.sentTo} onSubmit={verify} onResend={sendCode} error={error} />}
 
+      {session && view === 'form' && overview && (
+        <FormView fields={overview.form} call={call} onBack={overview.formDone ? () => setView('list') : undefined}
+          onDone={(o) => { setOverview(o); setView('list'); window.scrollTo(0, 0) }} />
+      )}
+
       {session && view === 'list' && overview && (
         <Stack spacing={2} sx={{ pt: 3 }}>
           <Typography variant="h1" sx={{ fontSize: 24 }}>Evraklarınız</Typography>
           <Typography color="text.secondary">{done === 0 ? 'İlk belgeden başlayın. Her belgeyi sonuna kadar okuyun.' : `${docs.length - done} belge kaldı.`}</Typography>
           {overview.status === 'Rejected' && <Alert severity="warning">Onaylamadığınız belge var. İnsan kaynakları gerekçenizi gördü ve sizinle iletişime geçecek.</Alert>}
+          {overview.form.length > 0 && (
+            <Stack direction="row" spacing={1.5} alignItems="center" sx={{ bgcolor: '#fff', border: `1px solid ${colors.line}`, borderRadius: 2, px: 2, py: 1.5 }}>
+              <CheckCircleIcon sx={{ color: colors.seal }} />
+              <Box sx={{ flex: 1 }}>
+                <Typography sx={{ fontWeight: 500, fontSize: 15 }}>Bilgileriniz</Typography>
+                <Typography variant="caption" color="text.secondary">{overview.form.length} alan dolduruldu{overview.formLocked ? ' · onaylandığı için kilitli' : ''}</Typography>
+              </Box>
+              {!overview.formLocked && <Button size="small" onClick={() => setView('form')}>Düzenle</Button>}
+            </Stack>
+          )}
           <Box sx={{ bgcolor: '#fff', border: `1px solid ${colors.line}`, borderRadius: 2 }}>
             {docs.map((x) => (
               <Stack key={x.id} direction="row" spacing={1.5} alignItems="center" onClick={() => { setDocId(x.id); setView('doc') }}
@@ -161,6 +176,40 @@ export default function SignPage() {
 }
 
 type Call = <T>(method: string, path: string, body?: unknown) => Promise<T>
+
+/** Belgelerdeki boşluklar: her bilgi bir kez sorulur, geçtiği tüm belgelere yazılır. */
+function FormView({ fields, call, onDone, onBack }: { fields: FormField[]; call: Call; onDone: (o: SignOverview) => void; onBack?: () => void }) {
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.label, f.value ?? ''])))
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [touched, setTouched] = useState(false)
+  const empty = fields.filter((f) => !values[f.label]?.trim())
+  const save = async () => {
+    setTouched(true)
+    if (empty.length) { setError('Lütfen tüm alanları doldurun.'); return }
+    setBusy(true); setError('')
+    try { onDone(await call<SignOverview>('POST', '/form', { values })) } catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
+  return (
+    <Stack spacing={2} sx={{ pt: 3, pb: 4 }}>
+      <Typography variant="h1" sx={{ fontSize: 24 }}>Önce bilgilerinizi doldurun</Typography>
+      <Typography color="text.secondary">Bu bilgiler sözleşmelerdeki boş yerlere yazılacak. Her bilgiyi bir kez girmeniz yeterli; geçtiği bütün belgelere otomatik eklenir.</Typography>
+      <Stack spacing={2} sx={{ bgcolor: '#fff', border: `1px solid ${colors.line}`, borderRadius: 2, p: 2 }}>
+        {fields.map((f) => (
+          <TextField key={f.label} id={`f-${f.label}`} label={f.label} value={values[f.label] ?? ''} required fullWidth
+            multiline={f.multiline} minRows={f.multiline ? 2 : undefined}
+            error={touched && !values[f.label]?.trim()}
+            helperText={f.documents.length > 1 ? `${f.documents.length} belgede geçiyor` : f.documents[0]}
+            slotProps={{ htmlInput: { maxLength: f.multiline ? 1000 : 300 } }}
+            onChange={(e) => setValues((v) => ({ ...v, [f.label]: e.target.value }))} />
+        ))}
+      </Stack>
+      {error && <Alert severity="error">{error}</Alert>}
+      <Button variant="contained" color="secondary" size="large" onClick={save} disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet ve belgelere geç'}</Button>
+      {onBack && <Button onClick={onBack}>Vazgeç</Button>}
+    </Stack>
+  )
+}
 
 function DocView({ doc, index, total, call, simulation, onBack, onDone }: {
   doc: SignDoc; index: number; total: number; call: Call; simulation: boolean; onBack: () => void; onDone: (o: SignOverview) => void

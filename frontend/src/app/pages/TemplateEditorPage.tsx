@@ -96,9 +96,11 @@ export default function TemplateEditorPage() {
           <CardContent>
             {tab === 0 ? (
               <Stack spacing={1.5}>
-                <Typography variant="body2" color="text.secondary">Başlık için satıra "## " ile başlayın. Paragrafları boş satırla ayırın. Sayfa ayırmak için ayrı satıra ---sayfa--- yazın.</Typography>
+                <Typography variant="body2" color="text.secondary">Başlık için satıra "## " ile başlayın. Paragrafları boş satırla ayırın. Sayfa ayırmak için ayrı satıra ---sayfa--- yazın. Personelin dolduracağı boşluk için [[Etiket]] (uzun metin: [[Etiket|uzun]]) yazın. Tablo satırları "| hücre | hücre |" şeklindedir.</Typography>
                 <Stack direction="row" spacing={0.8} flexWrap="wrap" useFlexGap>
                   {fields.data?.map((x) => <Chip key={x.key} size="small" label={x.label} onClick={() => write && insert(`{{${x.key}}}`)} variant="outlined" />)}
+                  <Chip size="small" label="Personel dolduracak" onClick={() => write && insert('[[Alan adı]]')} variant="outlined" color="warning" />
+                  <Chip size="small" label="Tablo" onClick={() => write && insert('\n| Başlık 1 | Başlık 2 |\n| hücre | hücre |\n')} variant="outlined" />
                   <Chip size="small" label="Sayfa sonu" onClick={() => write && insert('\n---sayfa---\n')} variant="outlined" color="secondary" />
                 </Stack>
                 <TextField id="t-content" multiline minRows={22} value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} inputRef={ref}

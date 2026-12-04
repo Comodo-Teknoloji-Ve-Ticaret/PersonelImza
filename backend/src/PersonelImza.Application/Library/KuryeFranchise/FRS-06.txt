@@ -20,7 +20,7 @@
 
 | No | Kalite standardı | Cezai şart* |
 | 1 | Firma Personeli günlük sakal tıraşı olur. | ½’si
-| 2 | Firma Personeli, Firma tarafından Eren Selamet Tuluk Taşımacılık ’den satın alınan kıyafetleri giyer. | ½’si
+| 2 | Firma Personeli, Firma tarafından Eren Selamet Tuluk Taşımacılık’den satın alınan kıyafetleri giyer. | ½’si
 | 3 | Firma, motorlu/motorsuz aracın günlük bakım ve temizliğini yapar. | ½’si
 | 4 | Firma Personeli; hizmet verdiği kişiler, mağazalar, şubeler ya da operasyonlar içerisinde görev alan kişiler ve/veya tüketiciler ile tartışmaya girmez, üslup ve nezaket kurallarına uygun iletişim kurar. | 3 katı
 | 5 | Firma Personeli; hizmet verdiği kişiler, mağazalar, şubeler ya da operasyonlar içerisinde görev alan kişiler ve/veya tüketiciler ile kaba ve küfürlü konuşmaz, sözlü münakaşaya girmez. | 3 katı
@@ -41,7 +41,7 @@
 | 20 | Firma, eksik teslim edilen ürünlere ilişkin yapılan ikinci teslimatlar (“ek paket”) için herhangi bir hak ve alacak talep etmez, bu teslimatları da herhangi bir teslimata gösterdiği özeni göstererek yapar. | 1 katı
 | 21 | Firma Personeli, Firma tarafından sunulan mal ve hizmet satışlarında nakit para toplanıyorsa, toplanan nakit parayı en geç gün bitiminde müşteriye teslim eder. | 5 katı
 | 22 | Firma tarafından sunulan mal ve hizmet satışlarında sistem/arayüz kullanılması halinde Firma Personeli hizmet güvenliğinin sağlanması ve hukuki uyuşmazlıklarda kullanılmak üzere delil oluşturması amacıyla sistem/arayüz üzerinde süresinde ve doğru işaretleme yapar. | ½’si
-| 23 | Firma; “Eren Selamet Tuluk Taşımacılık” markasını ve kalite imajını zedelemez, hizmet güvenliğini tehlikeye atmaz, Franchise Sözleşmesi ve ek sözleşmelerine aykırı hareketlerde bulunmaz. Firma, Eren Selamet Tuluk Taşımacılık ’nin yazılı onayı olmadan Franchise Sözleşmesi kapsamında sunduğu mal ve hizmet satışlarında kullanılan motorlu/motorsuz araçları üçüncü kişilere devretmez. | 30 katı
+| 23 | Firma; “Eren Selamet Tuluk Taşımacılık” markasını ve kalite imajını zedelemez, hizmet güvenliğini tehlikeye atmaz, Franchise Sözleşmesi ve ek sözleşmelerine aykırı hareketlerde bulunmaz. Firma, Eren Selamet Tuluk Taşımacılık’nin yazılı onayı olmadan Franchise Sözleşmesi kapsamında sunduğu mal ve hizmet satışlarında kullanılan motorlu/motorsuz araçları üçüncü kişilere devretmez. | 30 katı
 | 24 | Firma, Franchise Sözleşmesi ve ek sözleşmeleri kapsamında sunduğu mal ve hizmet satışlarında kullandığı motorlu/motorsuz araçların arızalanması, onarılması gibi durumlarda Eren Selamet Tuluk Taşımacılık tarafından belirtilen standartlara uygun muadil bir araçla mal ve hizmet sunumuna devam eder. | ½’si (günlük)
 | 25 | Firma, ürünlerin belirli bir sıcaklıkta muhafaza edilmesi gerektiği mal ve hizmet sunumlarında, mal ve hizmeti belirtilen şartı sağlayan frigolu araçlar ile sunar. | 2 katı
 
@@ -49,11 +49,11 @@
 
 1 - Firma, Tablo – 1’de belirtilen cezai şartların her bir uygunsuz davranışı başına cezai şart doğuracağını kabul eder.
 
-2 - Firma, Tablo – 1’de belirtilen cezai şartların, Eren Selamet Tuluk Taşımacılık ’den herhangi bir hak ve alacağı bulunması halinde bu hak ve alacaklardan mahsup edilebileceğini kabul eder.
+2 - Firma, Tablo – 1’de belirtilen cezai şartların, Eren Selamet Tuluk Taşımacılık’den herhangi bir hak ve alacağı bulunması halinde bu hak ve alacaklardan mahsup edilebileceğini kabul eder.
 
 3 - Firma, kendisinin ya da Firma personelinin Eren Selamet Tuluk Taşımacılık Kalite Standartları Taahhütnamesi’ne aykırı davranması halinde Tablo – 1’de belirtilen cezai şartlar haricinde Eren Selamet Tuluk Taşımacılık, üçüncü kişiler ve kamu otoritelerinin uğradığı ticari itibar kayıpları ve yansıtılan zararlar dahil doğrudan ve dolaylı tüm zararları ödemeyi kabul eder.
 
-4 - Firma, kendisinin ya da Firma Personeli’nin Eren Selamet Tuluk Taşımacılık Kalite Standartları Taahhütnamesi’ne aykırı davranması halinde Eren Selamet Tuluk Taşımacılık ’nin Firma ile arasındaki tüm sözleşmeleri tazminat yükümlülüğü olmaksızın, herhangi bir bildirimde bulunmadan, derhal ve haklı sebeple feshedebileceğini kabul eder.
+4 - Firma, kendisinin ya da Firma Personeli’nin Eren Selamet Tuluk Taşımacılık Kalite Standartları Taahhütnamesi’ne aykırı davranması halinde Eren Selamet Tuluk Taşımacılık’nin Firma ile arasındaki tüm sözleşmeleri tazminat yükümlülüğü olmaksızın, herhangi bir bildirimde bulunmadan, derhal ve haklı sebeple feshedebileceğini kabul eder.
 
 5 - Firma, işbu Eren Selamet Tuluk Taşımacılık Kalite Standartları Taahhütnamesi’nin Eren Selamet Tuluk Taşımacılık tarafından herhangi bir bildirimde bulunulmadan kısmen veya tamamen değiştirilebileceğini, kaldırılabileceğini ya da askıya alınabileceğini kabul eder. Firma; Franchise Sözleşmesi yürürlükte kaldıkça değiştirilen, tekrar yayımlanan, yeniden uygulanmasına karar verilen ya da Eren Selamet Tuluk Taşımacılık Kalite Standartları Taahhütnamesi’nin yerine geçmesi amacıyla uygulamaya konulan tüm taahhütnameleri herhangi bir itirazda bulunmadan tamamen kabul edeceğini taahhüt eder.
 

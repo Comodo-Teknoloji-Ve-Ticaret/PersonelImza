@@ -348,8 +348,8 @@ public class PdfService : IPdfService
                 for (var i = 0; i < cols; i++)
                 {
                     var text = i < rows[r].Length ? rows[r][i] : "";
-                    var cell = t.Cell().Border(0.5f).BorderColor(Line).Padding(3);
-                    if (r == 0) cell.Background("#EEF2F5").Text(text).FontSize(8).Bold();
+                    var cell = t.Cell().Border(0.5f).BorderColor(Line).Background(r == 0 ? "#EEF2F5" : "#FFFFFF").Padding(3);
+                    if (r == 0) cell.Text(text).FontSize(8).Bold();
                     else cell.Text(text).FontSize(8).LineHeight(1.25f);
                 }
         });
