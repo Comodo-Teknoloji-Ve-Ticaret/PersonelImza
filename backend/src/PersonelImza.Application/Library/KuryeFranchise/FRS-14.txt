@@ -1,0 +1,14 @@
+Eren Selamet Tuluk Taşımacılık ünvanlı iş yerinde İşçi Sağlığı ve İş Güvenliği Tüzüğü ve Kişisel Koruyucu Donanımların İş Yerlerinde Kullanılması Hakkında Yönetmelik gereği, kullanılmak üzere tarafıma teslim edilen Kişisel Koruyucu Donanımları (KKD) sağlam durumda teslim aldım. Bu KKD’ların ne zaman ve nasıl kullanılacağı, kullanmadığım taktirde karşılaşacağım tehlikeler konusunda bilgilendirildim. İşimle ilgili verilen bu Kişisel Koruyucu Donanımların bakımını yaparak koruyacağıma, bunları kullanmadığım taktirde bana ihtar verileceği, 2. ihtarda ise görevime son verileceğini, malzemelerin kaybolması ya da eskimesi durumunda da derhal en yakın amirime veya yenisinin almak üzere yetkiliye başvuracağımı kabul ve taahhüt ederim.
+
+Çalışanın adı soyadı: {{ad_soyad}} · Çalıştığı bölüm: Operasyon · Görevi: Kurye
+
+| No | Malzemenin cinsi | Miktarı | Teslim tarihi |
+| 1 | Kask (kendimin) | [[Kask (kendimin) adedi]] | {{bugun}} |
+| 2 | Römork / çanta / kutu | [[Römork / çanta / kutu adedi]] | {{bugun}} |
+| 3 | Polar / hırka | [[Polar / hırka adedi]] | {{bugun}} |
+| 4 | T-shirt | [[T-shirt adedi]] | {{bugun}} |
+| 5 | Korumalı mont | [[Korumalı mont adedi]] | {{bugun}} |
+| 6 | Yağmurluk | [[Yağmurluk adedi]] | {{bugun}} |
+| 7 | Korumalı pantolon | [[Korumalı pantolon adedi]] | {{bugun}} |
+
+Teslim eden: İş güvenliği uzmanı ve işveren / işveren vekili

@@ -1,0 +1,77 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace PersonelImza.Tests;
+
+/// <summary>Personelin doldurduğu alanlar ([[Etiket]]) ve tablo içeren hazır sözleşme seti.</summary>
+public class FormTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private HttpClient Client() => factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true, BaseAddress = new Uri("https://localhost") });
+
+    private static async Task<JsonNode> Ok(HttpResponseMessage res)
+    {
+        var text = await res.Content.ReadAsStringAsync();
+        Assert.True(res.IsSuccessStatusCode, $"{(int)res.StatusCode} {res.RequestMessage?.RequestUri}: {text}");
+        return JsonNode.Parse(text)!;
+    }
+
+    private static string S(JsonNode? n) => n!.GetValue<string>();
+
+    [Fact]
+    public async Task Franchise_set_fields_are_filled_once_then_locked_and_pdf_is_built()
+    {
+        var owner = Client();
+        var login = await Ok(await owner.PostAsJsonAsync("/api/auth/login", new { userName = "ik@ornek.test", password = "Demo2026!guvenli" }));
+        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", S(login["auth"]!["accessToken"]));
+        var pkg = (await Ok(await owner.GetAsync("/api/packages"))).AsArray().First(p => S(p!["name"]) == "Kurye franchise sözleşme seti")!;
+        Assert.Equal(14, pkg["items"]!.AsArray().Count);
+
+        var emp = await Ok(await owner.PostAsJsonAsync("/api/employees", new { firstName = "Kurye", lastName = "Deneme", phone = "05327770441" }));
+        var created = await Ok(await owner.PostAsJsonAsync("/api/processes", new { employeeId = S(emp["id"]), packageId = S(pkg["id"]), sendSms = true, sendEmail = false }));
+        var token = S(created["link"]).Split('/').Last();
+        var c = Client();
+        var otp = await Ok(await c.PostAsync($"/api/sign/{token}/otp", null));
+        var session = await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/verify", new { code = S(otp["devCode"]) }));
+        c.DefaultRequestHeaders.Add("X-Sign-Session", S(session["sessionToken"]));
+
+        var ov = await Ok(await c.GetAsync($"/api/sign/{token}/documents"));
+        Assert.False(ov["formDone"]!.GetValue<bool>());
+        var form = ov["form"]!.AsArray();
+        var unvan = form.First(f => S(f!["label"]) == "Adı soyadı / unvanı")!;
+        Assert.Equal("Kurye Deneme", S(unvan["value"]));            // sistemden ön dolduruldu
+        Assert.True(unvan["documents"]!.AsArray().Count >= 5);        // tek sefer sorulur, 5+ belgede geçer
+        Assert.True(form.First(f => S(f!["label"]) == "Adres")!["multiline"]!.GetValue<bool>());
+
+        var first = ov["documents"]!.AsArray().First(d => S(d!["code"]) == "FRS-01")!;
+        Assert.Contains("[[Vergi dairesi]]", S(first["content"]));
+        // Alanlar doldurulmadan alan içeren belge onaylanamaz
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"/api/sign/{token}/documents/{S(first["id"])}/approve", new { readToEnd = true })).StatusCode);
+        // Eksik alanla kaydedilemez
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"/api/sign/{token}/form", new { values = new Dictionary<string, string> { ["Vergi dairesi"] = "Düden" } })).StatusCode);
+
+        Dictionary<string, string> Values(string vd) => form.ToDictionary(f => S(f!["label"]), f => S(f!["label"]) switch
+        {
+            "Vergi dairesi" => vd,
+            "Adres" => "Kepez Mah. 1. Sk. No:3\nAntalya",
+            _ => f!["value"]?.GetValue<string>() ?? "12",
+        });
+        var saved = await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/form", new { values = Values("Yanlış VD") }));
+        saved = await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/form", new { values = Values("Düden") })); // onaydan önce düzeltilebilir
+        Assert.True(saved["formDone"]!.GetValue<bool>());
+        first = saved["documents"]!.AsArray().First(d => S(d!["code"]) == "FRS-01")!;
+        Assert.Contains("Vergi dairesi: Düden", S(first["content"]));
+        Assert.DoesNotContain("[[", S(first["content"]));
+        Assert.NotEqual(S(ov["documents"]!.AsArray().First(d => S(d!["code"]) == "FRS-01")!["contentHash"]), S(first["contentHash"]));
+
+        foreach (var d in saved["documents"]!.AsArray())
+            await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/documents/{S(d!["id"])}/approve", new { readToEnd = true, readSeconds = 5 }));
+        Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsJsonAsync($"/api/sign/{token}/form", new { values = Values("Başka") })).StatusCode);
+
+        var final = await Ok(await c.PostAsync($"/api/sign/{token}/complete/otp", null));
+        var done = await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/complete", new { code = S(final["devCode"]), signature = TestImages.SignatureDataUrl }));
+        Assert.NotNull(done["employeeCompletedAt"]);
+    }
+}

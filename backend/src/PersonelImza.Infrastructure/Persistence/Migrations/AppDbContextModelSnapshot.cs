@@ -639,6 +639,10 @@ namespace PersonelImza.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<string>("SourceContent")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -992,6 +996,13 @@ namespace PersonelImza.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("FailedOtpCount")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("FormFilledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FormValuesJson")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<DateTime?>("LastReminderAt")
                         .HasColumnType("datetime2");

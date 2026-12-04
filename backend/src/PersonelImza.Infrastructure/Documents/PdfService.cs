@@ -263,6 +263,7 @@ public class PdfService : IPdfService
                     foreach (var block in Blocks(d.Content))
                     {
                         if (block.IsPageBreak) col.Item().PageBreak();
+                        else if (block.Table is { } rows) col.Item().PaddingVertical(4).Element(c => TableBlock(c, rows));
                         else if (block.IsHeading) col.Item().PaddingTop(6).Text(block.Text).Bold().FontSize(10.5f);
                         else col.Item().Text(block.Text).LineHeight(1.35f);
                     }
@@ -326,23 +327,60 @@ public class PdfService : IPdfService
             });
         });
 
-    private record Block(string Text, bool IsHeading, bool IsPageBreak);
+    private record Block(string Text, bool IsHeading, bool IsPageBreak, List<string[]>? Table = null);
+
+    /// <summary>"| a | b |" satırları tablo olur; ilk satır başlıktır.</summary>
+    private static void TableBlock(IContainer c, List<string[]> rows)
+    {
+        var cols = rows.Max(r => r.Length);
+        c.Table(t =>
+        {
+            t.ColumnsDefinition(cd =>
+            {
+                for (var i = 0; i < cols; i++)
+                {
+                    // Kısa sütunlar (No, tutar) dar; metin sütunları geniş.
+                    var max = rows.Skip(1).Select(r => i < r.Length ? r[i].Length : 0).DefaultIfEmpty(0).Max();
+                    if (max <= 4) cd.ConstantColumn(34); else if (max <= 16) cd.RelativeColumn(1); else cd.RelativeColumn(3);
+                }
+            });
+            for (var r = 0; r < rows.Count; r++)
+                for (var i = 0; i < cols; i++)
+                {
+                    var text = i < rows[r].Length ? rows[r][i] : "";
+                    var cell = t.Cell().Border(0.5f).BorderColor(Line).Padding(3);
+                    if (r == 0) cell.Background("#EEF2F5").Text(text).FontSize(8).Bold();
+                    else cell.Text(text).FontSize(8).LineHeight(1.25f);
+                }
+        });
+    }
 
     private static IEnumerable<Block> Blocks(string content)
     {
         var para = new List<string>();
+        List<string[]>? table = null;
         foreach (var raw in content.Split('\n'))
         {
             var line = raw.TrimEnd();
+            if (line.TrimStart().StartsWith('|'))
+            {
+                if (para.Count > 0) { yield return new Block(string.Join("\n", para), false, false); para.Clear(); }
+                table ??= [];
+                table.Add(line.Trim().Trim('|').Split('|').Select(x => x.Trim()).ToArray());
+                continue;
+            }
+            if (table is not null) { yield return new Block("", false, false, table); table = null; }
             if (line.Trim() == Domain.DocumentText.PageBreak || line.StartsWith("## ") || line.Length == 0)
             {
-                if (para.Count > 0) { yield return new Block(string.Join(" ", para), false, false); para.Clear(); }
+                if (para.Count > 0) { yield return new Block(string.Join("\n", para), false, false); para.Clear(); }
                 if (line.StartsWith("## ")) yield return new Block(line[3..], true, false);
+                else if (line.Trim() == Domain.DocumentText.PageBreak) yield return new Block("", false, true);
                 continue;
             }
             para.Add(line.Trim());
         }
-        if (para.Count > 0) yield return new Block(string.Join(" ", para), false, false);
+        if (table is not null) yield return new Block("", false, false, table);
+        if (para.Count > 0) yield return new Block(string.Join("\n", para), false, false);
     }
 
     private static string Tr(DateTime utc) =>

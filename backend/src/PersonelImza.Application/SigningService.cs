@@ -95,8 +95,65 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
             d.RequiresEmployerSignature, d.PageCount, d.EmployeeSignedAt is not null, d.Status, d.EmployeeSignedAt,
             d.Source == DocumentSource.Pdf ? null : d.RenderedContent, d.ContentHash,
             notes.GetValueOrDefault(d.TemplateId), d.RejectReason)).ToList();
+        var form = FormOf(p);
         return new SignOverview(p.Company!.Name, p.Employee!.FullName, p.PackageName, p.Status, p.EmployeeCompletedAt,
-            p.EmployeeCompletedAt is null && docs.All(d => d.EmployeeDone), hasPdf, docs);
+            p.EmployeeCompletedAt is null && docs.All(d => d.EmployeeDone), hasPdf, docs, form, form.Count == 0 || p.FormFilledAt is not null, FormLocked(p));
+    }
+
+    // ---------- Doldurulacak alanlar ----------
+
+    private static Dictionary<string, string> FormValues(SigningProcess p) =>
+        string.IsNullOrEmpty(p.FormValuesJson) ? [] : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(p.FormValuesJson) ?? [];
+
+    /// <summary>Alan içeren bir belge onaylandıktan sonra bilgiler değiştirilemez (onaylanan metin donmuştur).</summary>
+    private static bool FormLocked(SigningProcess p) => p.Documents.Any(d => d.SourceContent is not null && d.EmployeeSignedAt is not null);
+
+    private List<FormFieldDto> FormOf(SigningProcess p)
+    {
+        var saved = FormValues(p);
+        var system = DocumentService.Values(p.Company!, p.Employee!, p.CreatedAt);
+        var result = new List<FormFieldDto>();
+        foreach (var d in p.Documents.Where(d => d.SourceContent is not null).OrderBy(d => d.Order))
+            foreach (var f in FormFields.Parse(d.SourceContent))
+            {
+                var i = result.FindIndex(r => r.Label == f.Label);
+                if (i >= 0) { result[i] = result[i] with { Documents = [.. result[i].Documents, d.Code] }; continue; }
+                var value = saved.GetValueOrDefault(f.Label) ?? (f.Prefill is { } k ? system.GetValueOrDefault(k) : null);
+                result.Add(new FormFieldDto(f.Label, f.Multiline, value, [d.Code]));
+            }
+        return result;
+    }
+
+    public async Task<SignOverview> SaveFormAsync(string token, string? session, FormRequest req, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, false, ct);
+        if (FormLocked(p)) throw new ConflictException("Bilgilerin geçtiği belgeyi onayladınız; bilgiler artık değiştirilemez. Hata varsa İK birimine bildirin.");
+        var fields = p.Documents.Where(d => d.SourceContent is not null).SelectMany(d => FormFields.Parse(d.SourceContent)).DistinctBy(f => f.Label).ToList();
+        if (fields.Count == 0) throw new BadRequestException("Bu evrak setinde doldurulacak alan yok.");
+        var input = req.Values ?? [];
+        var values = new Dictionary<string, string>();
+        var missing = new List<string>();
+        foreach (var f in fields)
+        {
+            var v = input.GetValueOrDefault(f.Label)?.Trim();
+            if (string.IsNullOrEmpty(v)) { missing.Add(f.Label); continue; }
+            if (v.Length > (f.Multiline ? FormFields.MaxLongLength : FormFields.MaxLength)) throw new BadRequestException($"\"{f.Label}\" çok uzun.");
+            if (v.Any(c => char.IsControl(c) && c != '\n' && c != '\r')) throw new BadRequestException($"\"{f.Label}\" geçersiz karakter içeriyor.");
+            values[f.Label] = f.Multiline ? v.ReplaceLineEndings("\n") : v;
+        }
+        if (missing.Count > 0) throw new BadRequestException("Doldurulmamış alanlar: " + string.Join(", ", missing));
+        p.FormValuesJson = System.Text.Json.JsonSerializer.Serialize(values);
+        p.FormFilledAt = Now;
+        foreach (var d in p.Documents.Where(d => d.SourceContent is not null))
+        {
+            d.RenderedContent = FormFields.Fill(d.SourceContent!, values);
+            d.ContentHash = Text.Sha256(d.RenderedContent);
+            d.PageCount = DocumentText.PageCount(d.RenderedContent);
+        }
+        db.AuditLogs.Add(new AuditLog { CompanyId = p.CompanyId, CreatedAt = Now, Action = "sign.form.saved", Entity = "SigningProcess", EntityId = p.Id.ToString(), Ip = me.Ip,
+            Details = Text.Clean(string.Join("; ", values.Select(kv => $"{kv.Key}: {kv.Value}")), 2000) });
+        await db.SaveChangesAsync(ct);
+        return await OverviewAsync(token, session, ct);
     }
 
     public async Task<OtpSent> SendDocumentCodeAsync(string token, string? session, Guid docId, CancellationToken ct)
@@ -114,6 +171,7 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
         var d = Doc(p, docId);
         if (d.EmployeeSignedAt is not null) throw new ConflictException("Bu belgeyi zaten onayladınız.");
         if (!req.ReadToEnd) throw new BadRequestException("Onaylamadan önce belgeyi sonuna kadar okuyun.");
+        if (d.SourceContent is not null && p.FormFilledAt is null) throw new BadRequestException("Önce belgedeki boş alanları doldurun.");
         Guid? otpId = null;
         switch (d.Method)
         {

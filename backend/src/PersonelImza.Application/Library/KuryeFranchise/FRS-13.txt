@@ -1,0 +1,25 @@
+1. Taraflar, işbu “Firma Çalışanı Taşıt Sürücüsüne İlişkin Bilgiler” adlı belgenin, Sözleşmenin ayrılmaz bir parçası olduğu hususunda kabul, beyan ve taahhütte bulunmuşlardır.
+
+2. İşbu Sözleşme ve eklerinin imzalanması ile birlikte kiralanan aracı kullanmaya yetkili kişinin kimlik bilgileri aşağıdaki şekildedir:
+
+Adı soyadı: [[Sürücünün adı soyadı=ad_soyad]]
+
+Kimlik numarası: [[Sürücünün T.C. kimlik no]]
+
+Adresi: [[Sürücünün adresi|uzun]]
+
+Cep telefonu: [[Sürücünün cep telefonu=telefon]]
+
+Sürücü belgesi veriliş tarihi: [[Sürücü belgesi veriliş tarihi]]
+
+Sürücü sicil numarası: [[Sürücü sicil numarası]]
+
+3. Kiralanan araç, sadece yukarıda bilgileri bulunan Firma yetkilisi/çalışanı tarafından kullanılabilir. İşbu Sözleşme ile eklerini imzalayan Firma yetkilisi, EK – 3’ün kendisi tarafından imzalanması ile birlikte aracın kullanım hakkına sahip olmadığını, bu hakkın sadece yukarı bilgileri bulunan Firma yetkilisi/çalışanı tarafından kullanılabileceğini kabul eder.
+
+4. Firma, aracı kullanacak kişinin; mevzuatta zorunlu olarak belirtilen sürücü belgesine sahip olması, iş sağlığı ve güvenliği mevzuatına uygun eğitimlere tabi tutularak bu iş sağlığı ve güvenliği tedbirlerine uygun hareket etmesi, güvenlik ekipmanını eksiksiz kullanması (güvenli sürüşe uygun kask, mont, pantolon, bot ve eldiven vb. kullanması), trafik kurallarına uygun hareket etmesi gibi hususlardan sorumlu olduğunu kabul eder.
+
+5. Firma, aracı kullanacak kişinin çalışanı olması halinde, bu kişinin sigorta primlerinin eksiksiz yatırılması hususunda sorumluluğunun bulunduğunu; sigorta primi ödemelerinde eksiklik bulunan veya sigorta primleri hiç ödenmeyen çalışanların, kiralanan aracı hiçbir şart altına kullanmaya yetkili olmadıklarını kabul eder. Firma, aracı kullanan kişinin sigorta primlerinin eksik yatırıldığı veya hiç yatırılmadığı hususunun Eren Selamet Tuluk tarafından tespit edilmesi halinde Eren Selamet Tuluk’un, Franchise Sözleşmesi ve işbu Sözleşme dahil tüm Ek Sözleşmeler ile eklerini haklı sebeple, derhal ve bildirimsiz şekilde feshedilebileceğini kabul eder.
+
+6. EK – 3 kısmında bulunan belgenin aslı Eren Selamet Tuluk’te kalacak, aslı gibidir yapılmış onaylı bir örneği Firma ile paylaşılacaktır.
+
+7. İşbu belge Taraflar arasında {{bugun}} tarihinde imzalanmıştır.

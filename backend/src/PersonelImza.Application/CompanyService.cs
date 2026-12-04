@@ -96,19 +96,23 @@ public class CompanyService(IAppDbContext db, IPasswordHasher hasher, AccessGuar
     }
 
     /// <summary>Örnek belge kütüphanesini ve varsayılan evrak setini şirkete kurar.</summary>
-    public static void InstallLibrary(IAppDbContext db, Guid companyId, DateTime now, Guid? userId)
+    public static void InstallLibrary(IAppDbContext db, Guid companyId, DateTime now, Guid? userId) =>
+        InstallSet(db, companyId, now, userId, TemplateLibrary.All, "Standart işe giriş seti", "Yeni personel için tüm temel evraklar.", isDefault: true);
+
+    public static void InstallSet(IAppDbContext db, Guid companyId, DateTime now, Guid? userId, IReadOnlyList<LibraryTemplate> templates,
+        string name, string description, bool isDefault)
     {
         var package = new DocumentPackage
         {
             CompanyId = companyId,
-            Name = "Standart işe giriş seti",
-            Description = "Yeni personel için tüm temel evraklar.",
-            IsDefault = true,
+            Name = name,
+            Description = description,
+            IsDefault = isDefault,
             CreatedAt = now,
             UpdatedAt = now,
         };
         var order = 0;
-        foreach (var t in TemplateLibrary.All)
+        foreach (var t in templates)
         {
             var template = new DocumentTemplate
             {

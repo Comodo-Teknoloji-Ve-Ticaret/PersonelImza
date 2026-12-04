@@ -105,6 +105,8 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
             else
             {
                 doc.RenderedContent = DocumentText.Render(v.Content, values);
+                // Personelin dolduracağı alanlar varsa kaynak saklanır; değerler girildikçe metin yeniden üretilir.
+                if (FormFields.HasFields(doc.RenderedContent)) doc.SourceContent = doc.RenderedContent;
                 doc.ContentHash = Text.Sha256(doc.RenderedContent);
                 doc.PageCount = DocumentText.PageCount(doc.RenderedContent);
             }

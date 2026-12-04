@@ -74,7 +74,9 @@ public record OtpSent(string SentTo, int ExpiresInSeconds, int ResendInSeconds, 
 public record VerifyRequest(string? Code);
 public record SignSession(string SessionToken, int ExpiresInSeconds);
 public record SignOverview(string CompanyName, string EmployeeName, string PackageName, ProcessStatus Status, DateTime? EmployeeCompletedAt,
-    bool CanComplete, bool HasPdf, IReadOnlyList<SignDocumentDto> Documents);
+    bool CanComplete, bool HasPdf, IReadOnlyList<SignDocumentDto> Documents, IReadOnlyList<FormFieldDto> Form, bool FormDone, bool FormLocked);
+public record FormFieldDto(string Label, bool Multiline, string? Value, IReadOnlyList<string> Documents);
+public record FormRequest(Dictionary<string, string?>? Values);
 public record SignDocumentDto(Guid Id, int Order, string Code, string Title, SignatureMethod Method, string MethodLabel, DocumentSource Source, bool RequiresEmployerSignature,
     int PageCount, bool EmployeeDone, DocumentStatus Status, DateTime? EmployeeSignedAt, string? Content, string ContentHash, string? LegalNote, string? RejectReason);
 public record ApproveRequest(bool ReadToEnd, int? ReadSeconds, string? Code);

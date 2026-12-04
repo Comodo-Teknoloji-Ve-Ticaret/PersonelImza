@@ -176,6 +176,8 @@ public static class Endpoints
         sign.MapGet("/documents", (string token, HttpContext h, SigningService s, CancellationToken ct) => s.OverviewAsync(token, Session(h), ct));
         sign.MapPost("/documents/{docId:guid}/otp", (string token, Guid docId, HttpContext h, SigningService s, CancellationToken ct) =>
             s.SendDocumentCodeAsync(token, Session(h), docId, ct)).RequireRateLimiting("otp");
+        sign.MapPost("/form", (string token, FormRequest req, HttpContext h, SigningService s, CancellationToken ct) =>
+            s.SaveFormAsync(token, Session(h), req, ct));
         sign.MapPost("/documents/{docId:guid}/approve", (string token, Guid docId, ApproveRequest req, HttpContext h, SigningService s, CancellationToken ct) =>
             s.ApproveAsync(token, Session(h), docId, req, ct));
         sign.MapPost("/documents/{docId:guid}/reject", (string token, Guid docId, RejectRequest req, HttpContext h, SigningService s, CancellationToken ct) =>

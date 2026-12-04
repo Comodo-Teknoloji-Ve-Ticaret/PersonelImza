@@ -82,7 +82,18 @@ public class Seeder(AppDbContext db, IPasswordHasher hasher, ISecretProtector pr
             }
         }
 
-        if (!o.Demo || o.DemoPassword.Length < PasswordPolicy.MinLength || await db.Companies.AnyAsync(ct)) return;
+        if (!o.Demo || o.DemoPassword.Length < PasswordPolicy.MinLength) return;
+        if (await db.Companies.AnyAsync(ct))
+        {
+            // Mevcut demo şirketine sonradan eklenen hazır set (kurye franchise sözleşmeleri) bir kez kurulur.
+            var demo = await db.Companies.FirstOrDefaultAsync(c => c.ShortName == "ORNEKGIDA", ct);
+            if (demo is not null && !await db.DocumentPackages.IgnoreQueryFilters().AnyAsync(p => p.CompanyId == demo.Id && p.Name == FranchiseLibrary.PackageName, ct))
+            {
+                InstallFranchise(demo.Id, now);
+                await db.SaveChangesAsync(ct);
+            }
+            return;
+        }
 
         var company = new Company
         {
@@ -101,6 +112,7 @@ public class Seeder(AppDbContext db, IPasswordHasher hasher, ISecretProtector pr
             PasswordHash = hasher.Hash(o.DemoPassword), CreatedAt = now,
         });
         CompanyService.InstallLibrary(db, company.Id, now, null);
+        InstallFranchise(company.Id, now);
         var people = new (string F, string L, string Tc, string Ph, string Pos, string Dep)[]
         {
             ("Ayşe", "Demir", "10000000078", "905330000204", "Satış Temsilcisi", "Satış"),
@@ -120,4 +132,8 @@ public class Seeder(AppDbContext db, IPasswordHasher hasher, ISecretProtector pr
         await db.SaveChangesAsync(ct);
         log.LogInformation("Demo şirketi oluşturuldu: {Owner}", o.DemoOwnerEmail);
     }
+
+    private void InstallFranchise(Guid companyId, DateTime now) =>
+        CompanyService.InstallSet(db, companyId, now, null, FranchiseLibrary.All, FranchiseLibrary.PackageName,
+            "Franchise sözleşmesi, ekleri, KVKK metinleri, talimatlar, taşıt kiralama ve KKD tutanağı. Personel boş alanları doldurur.", isDefault: false);
 }

@@ -110,3 +110,38 @@ public static class DocumentText
         }
     }
 }
+
+/// <summary>
+/// Personelin imza sırasında dolduracağı alanlar: [[Etiket]], çok satırlı için [[Etiket|uzun]],
+/// sistemdeki bilgiyle ön doldurma için [[Etiket=ad_soyad]]. Aynı etiket tüm belgelerde tek kez sorulur.
+/// </summary>
+public static class FormFields
+{
+    public record Field(string Label, bool Multiline, string? Prefill);
+
+    public const int MaxLength = 300;
+    public const int MaxLongLength = 1000;
+
+    private static readonly System.Text.RegularExpressions.Regex Marker = new(@"\[\[([^\[\]\|=]{1,80})(\|uzun)?(=[a-z_]{1,30})?\]\]", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    public static IReadOnlyList<Field> Parse(string? content)
+    {
+        var list = new List<Field>();
+        if (string.IsNullOrEmpty(content)) return list;
+        foreach (System.Text.RegularExpressions.Match m in Marker.Matches(content))
+        {
+            var label = m.Groups[1].Value.Trim();
+            if (label.Length == 0 || list.Any(f => f.Label == label)) continue;
+            list.Add(new Field(label, m.Groups[2].Success, m.Groups[3].Success ? m.Groups[3].Value[1..] : null));
+        }
+        return list;
+    }
+
+    public static bool HasFields(string? content) => !string.IsNullOrEmpty(content) && Marker.IsMatch(content);
+
+    /// <summary>Değeri olan alanlar yazılır; eksik olanlar boş çizgi olarak kalır.</summary>
+    public static string Fill(string content, IReadOnlyDictionary<string, string> values) =>
+        Marker.Replace(content, m => values.TryGetValue(m.Groups[1].Value.Trim(), out var v) && !string.IsNullOrWhiteSpace(v)
+            ? (m.Groups[2].Success ? v.Trim() : v.Trim().ReplaceLineEndings(" "))
+            : "________________");
+}

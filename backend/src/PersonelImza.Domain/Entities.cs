@@ -218,6 +218,8 @@ public class SigningProcess
     public int ReminderCount { get; set; }
     public int AutoReminderCount { get; set; }
     public DateTime? LastReminderAt { get; set; }
+    public string? FormValuesJson { get; set; }            // Personelin doldurduğu alanlar (etiket → değer)
+    public DateTime? FormFilledAt { get; set; }
     public List<ProcessDocument> Documents { get; set; } = [];
 }
 
@@ -236,6 +238,7 @@ public class ProcessDocument
     public DocumentSource Source { get; set; } = DocumentSource.Text;
     public bool RequiresEmployerSignature { get; set; }
     public string RenderedContent { get; set; } = "";   // Personelin bilgileriyle doldurulmuş, donmuş metin
+    public string? SourceContent { get; set; }           // Personelin dolduracağı [[alan]]'ları içeren hali (yalnız alan varsa)
     public string ContentHash { get; set; } = "";        // SHA-256(RenderedContent)
     public int PageCount { get; set; }
     public DocumentStatus Status { get; set; } = DocumentStatus.Pending;

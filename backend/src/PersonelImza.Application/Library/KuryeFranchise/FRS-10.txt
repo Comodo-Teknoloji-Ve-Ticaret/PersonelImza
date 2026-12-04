@@ -1,0 +1,55 @@
+AMAÇ: Kullanıcıların ve kullanılan motosikletlerin güvenliğinin sağlanması ve sağlıklı bir iş ortamının oluşmasını sağlamaktır.
+
+KAPSAM: İSG uygulamalarını kapsar.
+
+SORUMLULUKLAR: Bu talimatın hazırlanmasından İSG uzmanı sorumludur. Kontrolü ve onaylanmasından İŞVEREN sorumludur. Uygulanmasından MOTOSİKLET SÜRÜCÜLERİ sorumludur.
+
+## UYGULAMA:
+
+1. Motosiklet sürücü belgesi olmadan motosiklet kullanma.
+
+2. Motosikleti çalıştırmadan periyodik kontrolleri yap.
+
+3. Motosikletle ilgili teşhis ettiğin hasarları yetkilisine haber ver.
+
+4. Motosikleti çalıştırmadan görüntü netliğini kontrol et. (Ayna)
+
+5. Motosikleti hareket ettirmeden çevre kontrolü yap.
+
+6. Kaskını takıp bağla ve diğer teçhizatını tak.
+
+7. Kask klipsini ihmal etme
+
+8. Frenlerini kontrol et.
+
+9. Arızan var ise hareket etme.
+
+10. Sürücü arkasına yeterli bir oturma yeri olsa bile başka kişileri taşıma.
+
+11. Uykusuzluk ve sağlık problemin var ise motosikleti kullanma, yetkiliye haber ver.
+
+12. Motosiklet üzerinde iken elde paket vb. malzeme taşıma.
+
+13. Kısa bir süre için olsa bile motosikleti emniyet tedbiri almadan sürücüsüz bırakma.
+
+14. Kısa bir süre için olsa bile motosikletin yanından çalışır vaziyette ayrılma
+
+15. Trafikte diğer sürücüler ile sözlü münakaşaya girme.
+
+16. Motosiklet üzerinde bol, sarkık elbiseler giyme. Kaşkol, fular, bileklik, saat, yüzük vs. aksesuar kullanma.
+
+17. Trafik kurallarına uy.
+
+18. Alkollü veya uyuşturucu madde kullanarak iş başı yapma. Mesai saati içerisinde alkol kullanma. Motosiklet kullanırken cep telefonu kullanma.
+
+19. Üzerinde, motor kullanırken düştüğünde sana zarar verebilecek anahtarlık vb. bulundurma.
+
+20. Sıkışık trafikte araçların aralarına kontrolsüz bir şekilde girme. Özellikle geçmeye çalıştığın aracın yan veya dikiz aynasından sürücü ile göz teması sağlamıyorsan sollama yapma veya yanından geçme.
+
+21. Büyük araçların kör noktaları olduğunu unutma ve kamyon gibi kör noktası olan araçların yakınlarında ilerleme, durma veya yanından geçerken güvenli uzaklık bırakarak geç.
+
+## Tebliğ / tebellüğ
+
+Tebliğ eden (işveren / işveren vekili): Eren Selamet Tuluk
+
+Tebellüğ eden: {{ad_soyad}} · T.C. kimlik no: {{tckn}}

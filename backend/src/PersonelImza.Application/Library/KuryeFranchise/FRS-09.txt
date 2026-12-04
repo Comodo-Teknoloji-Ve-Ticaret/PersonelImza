@@ -1,0 +1,9 @@
+Şirket tarafından KVK Kanunu ve aydınlatma metnine uygun bir biçimde elde edilen sağlık verileri, adli sicil bilgileri, kimlik belgemde bulunan din verileri ve yukarıda belirtilen özel nitelikli verileri aydınlatma metninde belirtilen amaçlar doğrultusunda işlenebilir.
+
+Şirket tarafından KVK Kanunu ve aydınlatma metnine uygun bir biçimde elde edilen kişisel veriler aydınlatma metninde belirtilen amaçlara uygun bir biçimde yurtdışına (özellikle sunucuları yurtdışında bulunan mail hizmetlerinin kullanılması haline binaen mail hizmeti sunucularına) aktarılabilir.
+
+Yukarıdaki Hizmet Verenlerin Kişisel Verilerinin İşlenmesine İlişkin Aydınlatma Metni’ni tebliğ aldım ve okudum.
+
+“Hizmet Verenlerin Kişisel Verilerinin İşlenmesine İlişkin Aydınlatma Metni”nde belirtilenler doğrultusunda belirtilen hususlarda herhangi bir etki altında kalmaksızın açık bir şekilde rıza gösterdiğimi kabul, beyan ve taahhüt ederim.
+
+Ad soyad: {{ad_soyad}} · Tarih: {{bugun}}
