@@ -7,7 +7,7 @@ import FolderIcon from '@mui/icons-material/FolderOpenOutlined'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError, qs } from '../../api/client'
-import type { CreatedProcess, Employee, Package, Paged } from '../../api/types'
+import type { CreatedProcess, Employee, Package, Paged, SetupStatus } from '../../api/types'
 import { useAuth } from '../auth'
 import { Loading } from '../components/Loading'
 import { EmptyState, errText, PageHeader, StatusChip, useLoad, useNotify } from '../components/ui'
@@ -51,7 +51,7 @@ export default function EmployeesPage() {
         </Stack>
         {error && <Alert severity="error" sx={{ m: 2 }}>{error}</Alert>}
         {!data ? <Loading /> : data.items.length === 0 ? (
-          <EmptyState title={term ? 'Sonuç yok' : 'Henüz personel yok'} text={term ? 'Aramayı değiştirip tekrar deneyin.' : 'İlk personelinizi ekleyin, ardından evrak setini SMS ile gönderin.'}
+          <EmptyState title={term ? 'Sonuç yok' : 'Henüz personel yok'} text={term ? 'Aramayı değiştirip tekrar deneyin.' : 'İlk personelinizi ekleyin, ardından evrak setini gönderin.'}
             action={write && !term && <Button variant="contained" onClick={() => setEdit('new')}>Personel ekle</Button>} />
         ) : (
           <>
@@ -166,6 +166,8 @@ export function SendDialog({ employee, onClose }: { employee: Employee; onClose:
   const packages = useLoad(() => api.get<Package[]>('/packages'))
   const active = packages.data?.filter((p) => p.isActive) ?? []
   const [packageId, setPackageId] = useState('')
+  const setup = useLoad(() => api.get<SetupStatus>('/setup-status'))
+  const smsOn = !!setup.data?.smsEnabled
   const [sms, setSms] = useState(true)
   const [email, setEmail] = useState(!!employee.email)
   const [result, setResult] = useState<CreatedProcess | null>(null)
@@ -179,7 +181,7 @@ export function SendDialog({ employee, onClose }: { employee: Employee; onClose:
     try {
       const r = await api.post<CreatedProcess>('/processes', { employeeId: employee.id, packageId, sendSms: sms, sendEmail: email })
       setResult(r)
-      notify(r.sms ? 'Evraklar SMS ile gönderildi' : 'Süreç oluşturuldu')
+      notify(r.sms ? `Evraklar ${r.sms.channel === 'Email' ? 'e-posta' : 'SMS'} ile gönderildi` : 'Süreç oluşturuldu')
     } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
   const copy = async () => {
@@ -193,9 +195,9 @@ export function SendDialog({ employee, onClose }: { employee: Employee; onClose:
         {result ? (
           <Stack spacing={2} sx={{ pt: 1 }}>
             {result.sms ? <Alert severity={result.sms.status === 'Failed' ? 'error' : 'success'}>
-              {result.sms.status === 'Simulated' ? 'SMS simüle edildi (demo ortamı). ' : result.sms.status === 'Failed' ? `SMS gönderilemedi: ${result.sms.error}. ` : 'SMS gönderildi. '}
+              {(result.sms.channel === 'Email' ? 'E-posta' : 'SMS') + (result.sms.status === 'Simulated' ? ' simüle edildi (demo ortamı). ' : result.sms.status === 'Failed' ? ` gönderilemedi: ${result.sms.error}. ` : ' gönderildi. ')}
               {result.sms.to}
-            </Alert> : <Alert severity="warning">SMS gönderilemedi veya gönderim kapalı. Linki aşağıdan kopyalayıp personele iletebilirsiniz.</Alert>}
+            </Alert> : <Alert severity="warning">Mesaj gönderilemedi (e-posta ayarı yapılmamış olabilir). Linki aşağıdan kopyalayıp personele iletebilirsiniz.</Alert>}
             <Typography variant="body2" color="text.secondary">Kişiye özel link. Güvenlik gereği yalnız şimdi gösterilir; sonradan gerekirse yeni link üretirsiniz.</Typography>
             <Stack direction="row" spacing={1} alignItems="center" sx={{ bgcolor: 'background.default', p: 1.5, borderRadius: 1 }}>
               <Typography sx={{ fontFamily: 'monospace', fontSize: 13, wordBreak: 'break-all', flex: 1 }}>{result.link}</Typography>
@@ -209,8 +211,12 @@ export function SendDialog({ employee, onClose }: { employee: Employee; onClose:
               {active.map((p) => <MenuItem key={p.id} value={p.id}>{p.name} — {p.items.length} belge, {p.pageCount} sayfa</MenuItem>)}
             </TextField>
             {pkg && <Typography variant="body2" color="text.secondary">{pkg.items.map((i) => i.title).join(' · ')}</Typography>}
-            <FormControlLabel control={<Checkbox checked={sms} onChange={(e) => setSms(e.target.checked)} />} label={`SMS ile gönder (${employee.phoneDisplay})`} />
-            <FormControlLabel disabled={!employee.email} control={<Checkbox checked={email} onChange={(e) => setEmail(e.target.checked)} />} label={employee.email ? `E-posta ile de gönder (${employee.email})` : 'E-posta kayıtlı değil'} />
+            {smsOn ? <>
+              <FormControlLabel control={<Checkbox checked={sms} onChange={(e) => setSms(e.target.checked)} />} label={`SMS ile gönder (${employee.phoneDisplay})`} />
+              <FormControlLabel disabled={!employee.email} control={<Checkbox checked={email} onChange={(e) => setEmail(e.target.checked)} />} label={employee.email ? `E-posta ile de gönder (${employee.email})` : 'E-posta kayıtlı değil'} />
+            </> : employee.email
+              ? <Alert severity="info">Link ve giriş kodu <b>{employee.email}</b> adresine e-postayla gönderilecek. (SMS gönderimi kapalı.)</Alert>
+              : <Alert severity="warning">Bu personelin e-posta adresi yok. SMS kapalı olduğu için önce personeli düzenleyip e-posta adresini ekleyin.</Alert>}
             {error && <Alert severity="error">{error}</Alert>}
           </Stack>
         )}

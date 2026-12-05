@@ -2,7 +2,7 @@ import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogConten
 import UploadFileIcon from '@mui/icons-material/UploadFileOutlined'
 import { useEffect, useState } from 'react'
 import { api, download } from '../../api/client'
-import type { BulkResult, ImportResult, Package } from '../../api/types'
+import type { BulkResult, ImportResult, Package, SetupStatus } from '../../api/types'
 import { errText, useLoad } from './ui'
 
 /** Excel'den personel yükleme: şablonu indir → doldur → önizle → kaydet. */
@@ -73,6 +73,8 @@ export function BulkSendDialog({ employees, onClose }: { employees: { id: string
   const packages = useLoad(() => api.get<Package[]>('/packages'))
   const active = packages.data?.filter((p) => p.isActive) ?? []
   const [packageId, setPackageId] = useState('')
+  const setup = useLoad(() => api.get<SetupStatus>('/setup-status'))
+  const smsOn = !!setup.data?.smsEnabled
   const [sms, setSms] = useState(true)
   const [email, setEmail] = useState(true)
   const [results, setResults] = useState<BulkResult[] | null>(null)
@@ -106,8 +108,10 @@ export function BulkSendDialog({ employees, onClose }: { employees: { id: string
             <TextField id="b-pkg" select label="Evrak seti" value={packageId} onChange={(e) => setPackageId(e.target.value)}>
               {active.map((p) => <MenuItem key={p.id} value={p.id}>{p.name} — {p.items.length} belge, {p.pageCount} sayfa</MenuItem>)}
             </TextField>
-            <FormControlLabel control={<Checkbox checked={sms} onChange={(e) => setSms(e.target.checked)} />} label="SMS ile gönder" />
-            <FormControlLabel control={<Checkbox checked={email} onChange={(e) => setEmail(e.target.checked)} />} label="E-postası kayıtlı olanlara e-posta da gönder" />
+            {smsOn ? <>
+              <FormControlLabel control={<Checkbox checked={sms} onChange={(e) => setSms(e.target.checked)} />} label="SMS ile gönder" />
+              <FormControlLabel control={<Checkbox checked={email} onChange={(e) => setEmail(e.target.checked)} />} label="E-postası kayıtlı olanlara e-posta da gönder" />
+            </> : <Alert severity="info">Link ve giriş kodu e-postayla gönderilecek (SMS gönderimi kapalı). E-posta adresi olmayan personele gönderilmez.</Alert>}
             {error && <Alert severity="error">{error}</Alert>}
           </Stack>
         )}

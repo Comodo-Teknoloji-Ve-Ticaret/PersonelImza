@@ -69,7 +69,7 @@ export interface Dashboard {
 }
 export interface Audit { id: number; createdAt: string; userName: string | null; action: string; entity: string | null; entityId: string | null; details: string | null; ip: string | null }
 export interface Setting { key: string; group: string; label: string; isSecret: boolean; value: string | null; hasValue: boolean; hint: string | null; updatedAt: string | null }
-export interface SetupStatus { smsConfigured: boolean; smsProvider: string; mobileSignConfigured: boolean; mobileSignProvider: string; emailConfigured: boolean; simulationAllowed: boolean }
+export interface SetupStatus { smsConfigured: boolean; smsProvider: string; mobileSignConfigured: boolean; mobileSignProvider: string; emailConfigured: boolean; simulationAllowed: boolean; smsEnabled: boolean }
 export interface Lead {
   id: string; createdAt: string; fullName: string; companyName: string; phone: string; email: string | null; employeeCount: string | null
   message: string | null; source: string | null; status: 'New' | 'Contacted' | 'Won' | 'Lost'; notes: string | null
@@ -78,7 +78,7 @@ export interface Lead {
 // Personel imza ekranı
 export interface SignIntro {
   companyName: string; employeeFirstName: string; phoneMasked: string; documentCount: number; pageCount: number; status: ProcessStatus
-  isExpired: boolean; isLocked: boolean; expiresAt: string
+  isExpired: boolean; isLocked: boolean; expiresAt: string; byEmail: boolean
 }
 export interface OtpSent { sentTo: string; expiresInSeconds: number; resendInSeconds: number; devCode: string | null }
 export interface SignDoc {

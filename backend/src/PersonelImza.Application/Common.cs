@@ -157,6 +157,16 @@ public interface ISettingsStore
 }
 
 /// <summary>Uygulama ayarları (appsettings "Signing" bölümü).</summary>
+public static class EmailMask
+{
+    /// <summary>"mehmet@ornek.com" → "me***@ornek.com"</summary>
+    public static string Mask(string email)
+    {
+        var at = email.IndexOf('@');
+        return at <= 0 ? "***" : email[..Math.Min(2, at)] + "***" + email[at..];
+    }
+}
+
 public class SigningOptions
 {
     /// <summary>Personele giden linkin kök adresi, örn. https://personelimza.com.tr</summary>
@@ -167,6 +177,8 @@ public class SigningOptions
     public bool ExposeOtp { get; set; }
     /// <summary>E-imzada nitelikli elektronik sertifika (NES) politika kimliği şartı.</summary>
     public bool RequireQualifiedCertificate { get; set; } = true;
+    /// <summary>SMS gönderimi açık mı. Kapalıyken davet, doğrulama kodu ve hatırlatmalar yalnız e-postayla gider.</summary>
+    public bool SmsEnabled { get; set; }
     public int OtpMinutes { get; set; } = 3;
     public int SessionMinutes { get; set; } = 30;
 }

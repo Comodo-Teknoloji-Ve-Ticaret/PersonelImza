@@ -69,7 +69,7 @@ public record MessageDto(Guid Id, MessageChannel Channel, string To, string? Sub
 
 // ---------- Personel imza ekranı (herkese açık, linkle) ----------
 public record SignIntro(string CompanyName, string EmployeeFirstName, string PhoneMasked, int DocumentCount, int PageCount, ProcessStatus Status,
-    bool IsExpired, bool IsLocked, DateTime ExpiresAt);
+    bool IsExpired, bool IsLocked, DateTime ExpiresAt, bool ByEmail = false);
 public record OtpSent(string SentTo, int ExpiresInSeconds, int ResendInSeconds, string? DevCode);
 public record VerifyRequest(string? Code);
 public record SignSession(string SessionToken, int ExpiresInSeconds);
@@ -108,6 +108,6 @@ public record DemoRequestCreate(string? FullName, string? CompanyName, string? P
 public record DemoRequestDto(Guid Id, DateTime CreatedAt, string FullName, string CompanyName, string Phone, string? Email, string? EmployeeCount,
     string? Message, string? Source, DemoRequestStatus Status, string? Notes);
 public record DemoRequestUpdate(DemoRequestStatus Status, string? Notes);
-public record SetupStatus(bool SmsConfigured, string SmsProvider, bool MobileSignConfigured, string MobileSignProvider, bool EmailConfigured, bool SimulationAllowed);
+public record SetupStatus(bool SmsConfigured, string SmsProvider, bool MobileSignConfigured, string MobileSignProvider, bool EmailConfigured, bool SimulationAllowed, bool SmsEnabled = false);
 
 public record EmployeeFileDto(Guid FileId, Guid ProcessId, string PackageName, string Key, string Label, string FileName, string ContentType, int Size, DateTime UploadedAt);

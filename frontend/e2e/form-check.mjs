@@ -5,7 +5,7 @@ const j = async (r) => { const t = await r.text(); if (!r.ok) throw new Error(r.
 const login = await j(await fetch(API + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'personelimza' }, body: JSON.stringify({ userName: 'ik@ornek.test', password: 'Demo2026!guvenli' }) }))
 const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + login.auth.accessToken, 'X-Requested-With': 'personelimza' }
 const pkg = (await j(await fetch(API + '/packages', { headers: H }))).find((p) => p.name === 'Kurye franchise sözleşme seti')
-const emp = await j(await fetch(API + '/employees', { method: 'POST', headers: H, body: JSON.stringify({ firstName: 'Mehmet', lastName: 'Kurye', phone: '0532' + Math.floor(1000000 + Math.random() * 8999999) }) }))
+const emp = await j(await fetch(API + '/employees', { method: 'POST', headers: H, body: JSON.stringify({ firstName: 'Mehmet', lastName: 'Kurye', phone: '0532' + Math.floor(1000000 + Math.random() * 8999999), email: 'mehmet.kurye@ornek.com' }) }))
 const proc = await j(await fetch(API + '/processes', { method: 'POST', headers: H, body: JSON.stringify({ employeeId: emp.id, packageId: pkg.id, sendSms: true, sendEmail: false }) }))
 const token = proc.link.split('/').pop()
 const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--no-sandbox'] })
@@ -16,7 +16,7 @@ await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile
 const text = (t) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 15000 }, t)
 const click = (t) => page.evaluate((t) => { const b = [...document.querySelectorAll('button')].find((e) => e.textContent.includes(t) && !e.disabled); if (!b) throw new Error('yok ' + t); b.click() }, t)
 await page.goto(`${BASE}/imza/${token}`, { waitUntil: 'networkidle2' })
-await text('Kod gönder'); await click('Kod gönder')
+await text('Kod gönder'); await page.screenshot({ path: OUT + '/0-giris.png' }); await click('Kod gönder')
 await text('Kod:'); const code = await page.evaluate(() => document.body.innerText.match(/Kod: (\d{6})/)[1])
 await page.type('input', code); await click('Doğrula').catch(() => page.keyboard.press('Enter'))
 await text('Önce bilgilerinizi doldurun')

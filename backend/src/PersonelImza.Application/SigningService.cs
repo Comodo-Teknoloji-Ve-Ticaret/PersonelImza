@@ -57,8 +57,8 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
             db.AuditLogs.Add(new AuditLog { CompanyId = p.CompanyId, CreatedAt = Now, Action = "sign.opened", Entity = "SigningProcess", EntityId = p.Id.ToString(), Ip = me.Ip, Details = Text.Clean(me.UserAgent, 300) });
             await db.SaveChangesAsync(ct);
         }
-        return new SignIntro(p.Company!.Name, p.Employee!.FirstName, Phone.Mask(p.PhoneSnapshot), p.Documents.Count, p.Documents.Sum(d => d.PageCount),
-            p.Status, p.ExpiresAt < Now, p.LockedAt is not null, p.ExpiresAt);
+        return new SignIntro(p.Company!.Name, p.Employee!.FirstName, options.SmsEnabled ? Phone.Mask(p.PhoneSnapshot) : EmailMask.Mask(p.EmailSnapshot ?? ""),
+            p.Documents.Count, p.Documents.Sum(d => d.PageCount), p.Status, p.ExpiresAt < Now, p.LockedAt is not null, p.ExpiresAt, !options.SmsEnabled);
     }
 
     public async Task<OtpSent> SendAccessCodeAsync(string token, CancellationToken ct)

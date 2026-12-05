@@ -30,7 +30,7 @@ export default function ProcessDetailPage() {
 
   const open = p.status !== 'Completed' && p.status !== 'Cancelled'
   const steps: [string, string | null][] = [
-    ['Gönderildi', p.createdAt], ['Link açıldı', p.openedAt], ['SMS ile doğrulandı', p.verifiedAt], ['Personel tamamladı', p.employeeCompletedAt], ['Süreç tamamlandı', p.completedAt],
+    ['Gönderildi', p.createdAt], ['Link açıldı', p.openedAt], ['Kodla doğrulandı', p.verifiedAt], ['Personel tamamladı', p.employeeCompletedAt], ['Süreç tamamlandı', p.completedAt],
   ]
   const active = steps.findIndex(([, at]) => !at)
   const renew = async () => {
@@ -216,7 +216,7 @@ function LinkDialog({ link, onClose }: { link: CreatedProcess; onClose: () => vo
       <DialogTitle>Yeni link oluşturuldu</DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
-          <Alert severity={link.sms ? 'success' : 'warning'}>{link.sms ? `SMS ${link.sms.status === 'Simulated' ? 'simüle edildi' : 'gönderildi'}: ${link.sms.to}` : 'SMS gönderilemedi; linki personele iletin.'} Eski link artık çalışmaz.</Alert>
+          <Alert severity={link.sms ? 'success' : 'warning'}>{link.sms ? `${link.sms.channel === 'Email' ? 'E-posta' : 'SMS'} ${link.sms.status === 'Simulated' ? 'simüle edildi' : link.sms.status === 'Failed' ? 'gönderilemedi' : 'gönderildi'}: ${link.sms.to}` : 'Mesaj gönderilemedi; linki personele iletin.'} Eski link artık çalışmaz.</Alert>
           <Stack direction="row" spacing={1} alignItems="center" sx={{ bgcolor: 'background.default', p: 1.5, borderRadius: 1 }}>
             <Typography sx={{ fontFamily: 'monospace', fontSize: 13, wordBreak: 'break-all', flex: 1 }}>{link.link}</Typography>
             <IconButton aria-label="Linki kopyala" onClick={async () => { try { await navigator.clipboard.writeText(link.link); notify('Kopyalandı') } catch { notify('Kopyalanamadı', 'error') } }}><ContentCopyIcon /></IconButton>

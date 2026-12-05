@@ -97,8 +97,9 @@ public class ReminderService(IAppDbContext db, ITokenService tokens, IMessageSer
             await db.SaveChangesAsync(ct);
             try
             {
-                await messages.SendSmsAsync(new OutgoingSms(p.CompanyId, p.Id, p.PhoneSnapshot,
-                    $"{p.Company!.ShortName}: Hatırlatma - işe giriş evraklarınız onayınızı bekliyor: {link} Link {left} gün daha geçerlidir."), ct);
+                var text = $"{p.Company!.ShortName}: Hatırlatma - işe giriş evraklarınız onayınızı bekliyor: {link} Link {left} gün daha geçerlidir.";
+                if (options.SmsEnabled) await messages.SendSmsAsync(new OutgoingSms(p.CompanyId, p.Id, p.PhoneSnapshot, text), ct);
+                else if (p.EmailSnapshot is { } to) await messages.SendEmailAsync(new OutgoingEmail(p.CompanyId, p.Id, to, $"{p.Company.Name} – hatırlatma: evraklarınız onayınızı bekliyor", text), ct);
                 sent++;
             }
             catch (AppException) { /* mesaj kaydında hata görünür; sonraki çalıştırmada yeniden denenmez */ }

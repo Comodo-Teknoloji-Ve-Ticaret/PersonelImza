@@ -110,8 +110,9 @@ public class SignatureEngine(IAppDbContext db, IMobileSignatureGateway mobile, I
 
         var company = p.Company ?? await db.Companies.FirstAsync(c => c.Id == p.CompanyId, ct);
         var employee = p.Employee ?? await db.Employees.IgnoreQueryFilters().FirstAsync(e => e.Id == p.EmployeeId, ct);
-        await messages.SendSmsAsync(new OutgoingSms(p.CompanyId, p.Id, p.PhoneSnapshot,
-            $"{company.ShortName}: İşe giriş evraklarınız tamamlandı. Onaylı kopyanızı aynı linkten indirebilirsiniz."), ct);
+        if (options.SmsEnabled)
+            await messages.SendSmsAsync(new OutgoingSms(p.CompanyId, p.Id, p.PhoneSnapshot,
+                $"{company.ShortName}: İşe giriş evraklarınız tamamlandı. Onaylı kopyanızı aynı linkten indirebilirsiniz."), ct);
         if (p.EmailSnapshot is { } email)
             await messages.SendEmailAsync(new OutgoingEmail(p.CompanyId, p.Id, email, $"{company.Name} – işe giriş evraklarınız",
                 $"Merhaba {employee.FirstName},\n\n{company.Name} işe giriş evraklarınızın tamamı onaylandı. Onaylı belgelerin ve elektronik onay tutanağının kopyası ektedir.\n\nBelge özeti (SHA-256): {file.Sha256}",
@@ -292,6 +293,8 @@ public class OtpService(IAppDbContext db, ITokenService tokens, IMessageService 
             throw new TooManyException($"Yeni kod için {ResendSeconds - (int)(Now - last.CreatedAt).TotalSeconds} saniye bekleyin.");
         if (recent.Count >= MaxPerHour) throw new TooManyException("Çok fazla kod istendi. Bir saat sonra tekrar deneyin.");
 
+        if (!options.SmsEnabled && string.IsNullOrWhiteSpace(p.EmailSnapshot))
+            throw new BadRequestException("Kayıtlı e-posta adresiniz yok; doğrulama kodu gönderilemiyor. İnsan kaynakları birimine başvurun.");
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
         var challenge = new OtpChallenge
         {
@@ -300,7 +303,7 @@ public class OtpService(IAppDbContext db, ITokenService tokens, IMessageService 
             Purpose = purpose,
             CreatedAt = Now,
             ExpiresAt = Now.AddMinutes(options.OtpMinutes),
-            SentTo = Phone.Mask(p.PhoneSnapshot),
+            SentTo = options.SmsEnabled ? Phone.Mask(p.PhoneSnapshot) : EmailMask.Mask(p.EmailSnapshot ?? ""),
             Ip = ip,
         };
         challenge.CodeHash = tokens.Hash($"{challenge.Id}:{code}");
@@ -314,7 +317,17 @@ public class OtpService(IAppDbContext db, ITokenService tokens, IMessageService 
             _ => "tüm evrakları onaylama",
         };
         string Body(string c) => $"{companyShortName}: {what} kodunuz {c}. Kodu kimseyle paylaşmayın; şirket çalışanları dahil kimse bu kodu sizden istemez.";
-        await messages.SendSmsAsync(new OutgoingSms(p.CompanyId, p.Id, p.PhoneSnapshot, Body(code), Body("******")), ct);
+        if (options.SmsEnabled)
+            await messages.SendSmsAsync(new OutgoingSms(p.CompanyId, p.Id, p.PhoneSnapshot, Body(code), Body("******")), ct);
+        else
+        {
+            // Kayda maskeli metin yazılır; asıl kod yalnız giden e-postada bulunur.
+            var log = await messages.SendEmailAsync(new OutgoingEmail(p.CompanyId, p.Id, p.EmailSnapshot!, $"{companyShortName} doğrulama kodunuz: {code}", Body(code)), ct);
+            if (log is null || log.Status == MessageStatus.Failed) throw new AppException("Doğrulama kodu e-postayla gönderilemedi. Lütfen daha sonra tekrar deneyin.");
+            log.Subject = $"{companyShortName} doğrulama kodunuz: ******";
+            log.Body = Body("******");
+            await db.SaveChangesAsync(ct);
+        }
         return new OtpSent(challenge.SentTo, options.OtpMinutes * 60, ResendSeconds, options.ExposeOtp ? code : null);
     }
 

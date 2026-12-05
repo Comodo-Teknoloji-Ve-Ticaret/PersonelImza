@@ -79,7 +79,7 @@ public class SettingsService(ISettingsStore store, IMobileSignatureGateway mobil
         var provider = await mobile.ResolveAsync(ct);
         var smsOk = s.Sms.Provider is "Netgsm" or "IletiMerkezi";
         return new SetupStatus(smsOk, smsOk ? s.Sms.Provider : options.AllowSimulation ? "Simülasyon" : "Tanımsız",
-            provider is { IsSimulation: false }, provider?.Name ?? "Tanımsız", !string.IsNullOrWhiteSpace(s.Smtp.Host), options.AllowSimulation);
+            provider is { IsSimulation: false }, provider?.Name ?? "Tanımsız", !string.IsNullOrWhiteSpace(s.Smtp.Host), options.AllowSimulation, options.SmsEnabled);
     }
 }
 

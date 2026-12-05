@@ -61,6 +61,8 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
         if (items.Any(i => i.Template!.Method is SignatureMethod.MobileSignature or SignatureMethod.ESignature) && employee.NationalIdProtected is null && !options.AllowSimulation)
             throw new BadRequestException("Sette mobil imza / e-imza gerektiren belge var. Personelin T.C. kimlik numarasını girin.");
 
+        if (!options.SmsEnabled && string.IsNullOrWhiteSpace(employee.Email))
+            throw new BadRequestException($"{employee.FullName} için e-posta adresi girilmemiş. Evraklar ve giriş kodu e-postayla gönderildiği için önce personelin e-posta adresini ekleyin.");
         var token = tokens.NewToken(24);
         var process = new SigningProcess
         {
@@ -119,10 +121,12 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
         await db.SaveChangesAsync(ct);
 
         var link = Link(token);
-        var sms = req.SendSms ? await SendInviteAsync(process, company, employee, link, ct) : null;
-        if (req.SendEmail && employee.Email is { } email)
-            await messages.SendEmailAsync(new OutgoingEmail(company.Id, process.Id, email, $"{company.Name} – işe giriş evraklarınız",
-                $"Merhaba {employee.FirstName},\n\n{company.Name} işe giriş evraklarınızı online onaylamanız için hazırladı.\n\n{link}\n\nLink {company.LinkValidDays} gün geçerlidir. Giriş için telefonunuza SMS ile kod gönderilecektir."), ct);
+        var sms = options.SmsEnabled && req.SendSms ? await SendInviteAsync(process, company, employee, link, ct) : null;
+        if ((req.SendEmail || !options.SmsEnabled) && employee.Email is { } email)
+        {
+            var mail = await SendInviteEmailAsync(process, company, employee, link, ct);
+            if (!options.SmsEnabled) sms = mail;
+        }
         return new CreatedProcess(process.Id, link, sms is null ? null : MessageMap.ToDto(sms));
     }
 
@@ -174,7 +178,9 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
         guard.Audit("process.link.renewed", "SigningProcess", p.Id, p.Employee.FullName);
         await db.SaveChangesAsync(ct);
         var link = Link(token);
-        var sms = sendSms ? await SendInviteAsync(p, company, p.Employee, link, ct) : null;
+        MessageLog? sms = null;
+        if (sendSms && options.SmsEnabled) sms = await SendInviteAsync(p, company, p.Employee, link, ct);
+        else if (sendSms && p.EmailSnapshot is not null) sms = await SendInviteEmailAsync(p, company, p.Employee, link, ct);
         return new CreatedProcess(p.Id, link, sms is null ? null : MessageMap.ToDto(sms));
     }
 
@@ -374,6 +380,11 @@ public class ProcessService(IAppDbContext db, ITokenService tokens, IMessageServ
         }
         catch (AppException) { return null; }
     }
+
+    private async Task<MessageLog?> SendInviteEmailAsync(SigningProcess p, Company company, Employee e, string link, CancellationToken ct) =>
+        await messages.SendEmailAsync(new OutgoingEmail(company.Id, p.Id, p.EmailSnapshot ?? e.Email!, $"{company.Name} – işe giriş evraklarınız",
+            $"Merhaba {e.FirstName},\n\n{company.Name} işe giriş evraklarınızı online onaylamanız için hazırladı.\n\n{link}\n\nLink {company.LinkValidDays} gün geçerlidir. " +
+            (options.SmsEnabled ? "Giriş için telefonunuza SMS ile kod gönderilecektir." : "Giriş için bu e-posta adresine doğrulama kodu gönderilecektir.")), ct);
 
     private async Task<SigningProcess> FindAsync(Guid id, CancellationToken ct) =>
         await db.SigningProcesses.Include(x => x.Employee).Include(x => x.Documents).Include(x => x.Company)

@@ -12,7 +12,7 @@ using PersonelImza.Application;
 namespace PersonelImza.Tests;
 
 /// <summary>Her test sınıfı kendi geçici SQLite veritabanıyla gerçek API'yi ayağa kaldırır (demo verisiyle).</summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>
+public class ApiFactory : WebApplicationFactory<Program>
 {
     private readonly string _db = Path.Combine(Path.GetTempPath(), $"personelimza-test-{Guid.NewGuid():N}.db");
 
@@ -25,7 +25,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("RateLimit:SignPerMinute", "5000");
         builder.UseSetting("RateLimit:LeadPerMinute", "1000");
         builder.UseSetting("Reminders:Enabled", "false");
+        builder.UseSetting("Signing:SmsEnabled", SmsEnabled ? "true" : "false");
     }
+
+    protected virtual bool SmsEnabled => true;
 
     protected override void Dispose(bool disposing)
     {

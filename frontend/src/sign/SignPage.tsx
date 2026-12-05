@@ -82,7 +82,7 @@ export default function SignPage() {
 
   return (
     <Shell company={intro.companyName} progress={session ? progress : undefined} counter={session && overview ? `${done}/${docs.length}` : undefined}>
-      {simulation && otp?.devCode && view === 'code' && <Alert severity="info" sx={{ mt: 2 }}>Demo ortamı: SMS gönderilmedi. Kod: <b>{otp.devCode}</b></Alert>}
+      {simulation && otp?.devCode && view === 'code' && <Alert severity="info" sx={{ mt: 2 }}>Demo ortamı: {intro.byEmail ? 'e-posta' : 'SMS'} gönderilmedi. Kod: <b>{otp.devCode}</b></Alert>}
 
       {!session && view === 'intro' && (
         <Stack spacing={2.5} sx={{ pt: 4 }}>
@@ -91,13 +91,13 @@ export default function SignPage() {
           <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
             <Stat n={intro.documentCount} t="belge" /><Stat n={intro.pageCount} t="sayfa" />
           </Box>
-          <Typography variant="body2" color="text.secondary">Kimliğinizi doğrulamak için {intro.phoneMasked} numaralı telefonunuza 6 haneli kod göndereceğiz.</Typography>
+          <Typography variant="body2" color="text.secondary">Kimliğinizi doğrulamak için {intro.byEmail ? `${intro.phoneMasked} e-posta adresinize` : `${intro.phoneMasked} numaralı telefonunuza`} 6 haneli kod göndereceğiz.</Typography>
           {error && <Alert severity="error">{error}</Alert>}
           <Button variant="contained" color="secondary" size="large" onClick={sendCode}>Kod gönder</Button>
         </Stack>
       )}
 
-      {!session && view === 'code' && <CodeForm title="Telefonunuza gelen kod" sentTo={otp?.sentTo} onSubmit={verify} onResend={sendCode} error={error} />}
+      {!session && view === 'code' && <CodeForm title={intro.byEmail ? 'E-postanıza gelen kod' : 'Telefonunuza gelen kod'} sentTo={otp?.sentTo} onSubmit={verify} onResend={sendCode} error={error} />}
 
       {session && view === 'form' && overview && (
         <FormView fields={overview.form} uploads={overview.uploads ?? []} onUploaded={setOverview} call={call} onBack={overview.formDone ? () => setView('list') : undefined}
@@ -375,7 +375,7 @@ function DocView({ doc, index, total, call, simulation, onBack, onDone }: {
                 {doc.method === 'SmsOtp' && agree && (otp ? (
                   <>
                     {otp.devCode && <Alert severity="info">Demo kodu: <b>{otp.devCode}</b></Alert>}
-                    <TextField id="doc-code" label={`${otp.sentTo} numarasına gelen kod`} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    <TextField id="doc-code" label={`${otp.sentTo} adresine gelen kod`} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'one-time-code' } }} />
                   </>
                 ) : <Button variant="outlined" onClick={sendCode} disabled={busy}>Bu belge için kod gönder</Button>)}
@@ -409,7 +409,7 @@ function Finish({ overview, call, simulation, onDone, onBack }: { overview: Sign
   return (
     <Stack spacing={2} sx={{ pt: 3 }}>
       <Typography variant="h1" sx={{ fontSize: 24 }}>Son adım</Typography>
-      <Typography color="text.secondary">{overview.documents.length} belgenin tamamını onayladınız. Son olarak imzanızı çizin ve onaylarınızı SMS koduyla kesinleştirin.</Typography>
+      <Typography color="text.secondary">{overview.documents.length} belgenin tamamını onayladınız. Son olarak imzanızı çizin ve onaylarınızı doğrulama koduyla kesinleştirin.</Typography>
       <Typography variant="subtitle2" sx={{ pt: 1 }}>İmzanız</Typography>
       <SignaturePad onChange={setSignature} />
       <Typography variant="caption" color="text.secondary">İmzanız onayladığınız tüm belgelerin her sayfasına eklenir.</Typography>
@@ -429,7 +429,7 @@ function CodeForm({ title, sentTo, onSubmit, onResend, error }: { title: string;
   return (
     <Stack component="form" spacing={2} sx={{ pt: 4 }} onSubmit={(e) => { e.preventDefault(); onSubmit(code) }}>
       <Typography variant="h1" sx={{ fontSize: 24 }}>{title}</Typography>
-      <Typography color="text.secondary">{sentTo} numarasına gönderilen 6 haneli kodu girin. Kod 3 dakika geçerlidir.</Typography>
+      <Typography color="text.secondary">{sentTo} adresine gönderilen 6 haneli kodu girin. Kod 3 dakika geçerlidir.</Typography>
       <TextField id="otp" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus placeholder="••••••"
         slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'one-time-code', 'aria-label': '6 haneli kod', style: { fontSize: 28, letterSpacing: '0.5em', textAlign: 'center' } } }} />
       {error && <Alert severity="error">{error}</Alert>}
