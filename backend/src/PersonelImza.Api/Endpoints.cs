@@ -92,6 +92,7 @@ public static class Endpoints
         read.MapGet("/employees", (EmployeeService s, string? search, bool? archived, int? page, int? pageSize, CancellationToken ct) =>
             s.ListAsync(search, archived ?? false, page, pageSize, ct));
         read.MapGet("/employees/{id:guid}", (Guid id, EmployeeService s, CancellationToken ct) => s.GetAsync(id, ct));
+        read.MapGet("/employees/{id:guid}/uploads", (Guid id, EmployeeService s, CancellationToken ct) => s.UploadsAsync(id, ct));
         write.MapGet("/employees/import/template", (EmployeeImportService s) =>
             Results.File(s.Template(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "personel-yukleme-sablonu.xlsx"));
         write.MapPost("/employees/import", async (HttpRequest http, bool? dryRun, EmployeeImportService s, CancellationToken ct) =>

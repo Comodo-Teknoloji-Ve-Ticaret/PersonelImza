@@ -3,6 +3,7 @@ import SearchIcon from '@mui/icons-material/Search'
 import EditIcon from '@mui/icons-material/EditOutlined'
 import SendIcon from '@mui/icons-material/SendOutlined'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
+import FolderIcon from '@mui/icons-material/FolderOpenOutlined'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError, qs } from '../../api/client'
@@ -11,6 +12,7 @@ import { useAuth } from '../auth'
 import { Loading } from '../components/Loading'
 import { EmptyState, errText, PageHeader, StatusChip, useLoad, useNotify } from '../components/ui'
 import { BulkSendDialog, ImportDialog } from '../components/EmployeeBulk'
+import { EmployeeFilesDialog } from '../components/EmployeeFilesDialog'
 
 export default function EmployeesPage() {
   const { can } = useAuth()
@@ -22,6 +24,7 @@ export default function EmployeesPage() {
   const [page, setPage] = useState(0)
   const [edit, setEdit] = useState<Employee | 'new' | null>(params.get('yeni') ? 'new' : null)
   const [send, setSend] = useState<Employee | null>(null)
+  const [files, setFiles] = useState<Employee | null>(null)
   const [selected, setSelected] = useState<Record<string, Employee>>({})
   const [bulk, setBulk] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -63,12 +66,13 @@ export default function EmployeesPage() {
                   {data.items.map((e) => (
                     <TableRow key={e.id} hover selected={!!selected[e.id]}>
                       {write && <TableCell padding="checkbox"><Checkbox checked={!!selected[e.id]} onChange={() => toggle(e)} aria-label={`${e.fullName} seç`} /></TableCell>}
-                      <TableCell sx={{ fontWeight: 500 }}>{e.fullName}</TableCell>
+                      <TableCell sx={{ fontWeight: 500, cursor: 'pointer', '&:hover': { textDecoration: 'underline' } }} onClick={() => setFiles(e)}>{e.fullName}</TableCell>
                       <TableCell>{e.position ?? '—'}{e.department ? <Typography variant="caption" display="block" color="text.secondary">{e.department}</Typography> : null}</TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{e.phoneDisplay}</TableCell>
                       <TableCell sx={{ fontFamily: 'monospace' }}>{e.nationalIdMasked}</TableCell>
                       <TableCell>{e.lastProcessStatus ? <Box sx={{ cursor: 'pointer' }} onClick={() => nav(`/panel/surecler/${e.lastProcessId}`)}><StatusChip status={e.lastProcessStatus} /></Box> : '—'}</TableCell>
                       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                        <Tooltip title="Evrakları göster"><IconButton onClick={() => setFiles(e)} aria-label={`${e.fullName} evraklarını göster`}><FolderIcon /></IconButton></Tooltip>
                         {write && <Tooltip title="Evrak gönder"><IconButton onClick={() => setSend(e)} aria-label={`${e.fullName} için evrak gönder`}><SendIcon /></IconButton></Tooltip>}
                         {write && <Tooltip title="Düzenle"><IconButton onClick={() => setEdit(e)} aria-label={`${e.fullName} düzenle`}><EditIcon /></IconButton></Tooltip>}
                       </TableCell>
@@ -88,6 +92,7 @@ export default function EmployeesPage() {
       }} />}
       {bulk && <BulkSendDialog employees={selectedList} onClose={(sent) => { setBulk(false); if (sent) { setSelected({}); reload() } }} />}
       {importing && <ImportDialog onClose={(n) => { setImporting(false); if (n !== undefined) { notify(`${n} personel eklendi`); reload() } }} />}
+      {files && <EmployeeFilesDialog employee={files} onClose={() => setFiles(null)} />}
       {send && <SendDialog employee={send} onClose={(created) => { setSend(null); if (created) reload() }} />}
     </>
   )

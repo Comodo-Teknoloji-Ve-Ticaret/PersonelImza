@@ -101,3 +101,4 @@ export interface Report {
     daysWaiting: number; sentAt: string; expiresAt: string; opened: boolean; reminders: number; rejection: string | null }[]
   documents: { code: string; title: string; sent: number; approved: number; rejected: number; avgReadSeconds: number | null }[]
 }
+export interface EmployeeFile { fileId: string; processId: string; packageName: string; key: string; label: string; fileName: string; contentType: string; size: number; uploadedAt: string }

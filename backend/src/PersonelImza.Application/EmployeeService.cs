@@ -29,6 +29,22 @@ public class EmployeeService(IAppDbContext db, ISecretProtector protector, Acces
 
     public async Task<EmployeeDto> GetAsync(Guid id, CancellationToken ct) => ToDto(await FindAsync(id, ct));
 
+    /// <summary>Personelin bütün süreçlerde yüklediği belgeler (sabıka kaydı, kimlik vb.), en yenisi önce.</summary>
+    public async Task<List<EmployeeFileDto>> UploadsAsync(Guid id, CancellationToken ct)
+    {
+        var e = await FindAsync(id, ct);
+        var processes = await db.SigningProcesses.Where(p => p.EmployeeId == e.Id).Select(p => new { p.Id, p.PackageName, p.CreatedAt }).ToListAsync(ct);
+        var ids = processes.Select(p => p.Id).ToList();
+        var files = await db.ProcessFiles.Where(f => ids.Contains(f.ProcessId) && f.Kind == FileKind.EmployeeUpload)
+            .Select(f => new { f.Id, f.ProcessId, f.FileName, f.ContentType, Size = f.Data.Length, f.CreatedAt }).ToListAsync(ct);
+        return files.Select(f =>
+        {
+            var key = RequiredUploads.KeyOf(f.FileName) ?? "";
+            var p = processes.First(x => x.Id == f.ProcessId);
+            return new EmployeeFileDto(f.Id, f.ProcessId, p.PackageName, key, RequiredUploads.Find(key)?.Label ?? f.FileName, f.FileName, f.ContentType, f.Size, f.CreatedAt);
+        }).OrderByDescending(f => processes.First(x => x.Id == f.ProcessId).CreatedAt).ThenBy(f => RequiredUploads.All.ToList().FindIndex(i => i.Key == f.Key)).ToList();
+    }
+
     public async Task<EmployeeDto> CreateAsync(EmployeeRequest req, CancellationToken ct)
     {
         guard.RequireRole(UserRole.Owner, UserRole.HrManager);

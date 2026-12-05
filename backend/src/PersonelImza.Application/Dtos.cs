@@ -109,3 +109,5 @@ public record DemoRequestDto(Guid Id, DateTime CreatedAt, string FullName, strin
     string? Message, string? Source, DemoRequestStatus Status, string? Notes);
 public record DemoRequestUpdate(DemoRequestStatus Status, string? Notes);
 public record SetupStatus(bool SmsConfigured, string SmsProvider, bool MobileSignConfigured, string MobileSignProvider, bool EmailConfigured, bool SimulationAllowed);
+
+public record EmployeeFileDto(Guid FileId, Guid ProcessId, string PackageName, string Key, string Label, string FileName, string ContentType, int Size, DateTime UploadedAt);
