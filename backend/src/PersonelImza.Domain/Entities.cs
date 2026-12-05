@@ -42,6 +42,8 @@ public enum FileKind
     HandSignature,
     /// <summary>İşveren yetkilisinin karşı onayda çizdiği imza (PNG); her sayfanın sol altına basılır.</summary>
     EmployerSignature,
+    /// <summary>Personelin form adımında yüklediği belge (sabıka kaydı, kimlik vb.). Dosya adı anahtarla başlar.</summary>
+    EmployeeUpload,
 }
 
 /// <summary>Belge metni sistemde mi yazılıyor, yoksa şirket kendi PDF'ini mi yüklüyor.</summary>

@@ -49,7 +49,7 @@ public record ProcessListItem(Guid Id, Guid EmployeeId, string EmployeeName, str
     int DocumentCount, int CompletedCount, int EmployeeDoneCount, DateTime CreatedAt, DateTime ExpiresAt, DateTime? CompletedAt, bool IsExpired, bool IsLocked);
 public record ProcessDetail(Guid Id, EmployeeDto Employee, string PackageName, ProcessStatus Status, DateTime CreatedAt, DateTime ExpiresAt, DateTime? OpenedAt,
     DateTime? VerifiedAt, DateTime? EmployeeCompletedAt, DateTime? CompletedAt, DateTime? CancelledAt, string? CancelReason, bool IsExpired, bool IsLocked,
-    int ReminderCount, bool HasPdf, IReadOnlyList<ProcessDocumentDto> Documents, IReadOnlyList<MessageDto> Messages, Guid? HandSignatureFileId, Guid? EmployerSignatureFileId = null);
+    int ReminderCount, bool HasPdf, IReadOnlyList<ProcessDocumentDto> Documents, IReadOnlyList<MessageDto> Messages, Guid? HandSignatureFileId, Guid? EmployerSignatureFileId = null, IReadOnlyList<UploadDto>? Uploads = null);
 public record ProcessDocumentDto(Guid Id, int Order, string Code, string Title, int VersionNo, SignatureMethod Method, DocumentSource Source, bool RequiresEmployerSignature,
     DocumentStatus Status, int PageCount, string ContentHash, DateTime? EmployeeSignedAt, DateTime? EmployerSignedAt, string? WetSignatureNote,
     DateTime? RejectedAt, string? RejectReason, IReadOnlyList<EvidenceDto> Evidences, IReadOnlyList<FileDto> Files);
@@ -74,7 +74,8 @@ public record OtpSent(string SentTo, int ExpiresInSeconds, int ResendInSeconds, 
 public record VerifyRequest(string? Code);
 public record SignSession(string SessionToken, int ExpiresInSeconds);
 public record SignOverview(string CompanyName, string EmployeeName, string PackageName, ProcessStatus Status, DateTime? EmployeeCompletedAt,
-    bool CanComplete, bool HasPdf, IReadOnlyList<SignDocumentDto> Documents, IReadOnlyList<FormFieldDto> Form, bool FormDone, bool FormLocked);
+    bool CanComplete, bool HasPdf, IReadOnlyList<SignDocumentDto> Documents, IReadOnlyList<FormFieldDto> Form, bool FormDone, bool FormLocked, IReadOnlyList<UploadDto>? Uploads = null);
+public record UploadDto(string Key, string Label, Guid? FileId, string? FileName, string? ContentType, int Size, DateTime? UploadedAt);
 public record FormFieldDto(string Label, bool Multiline, string? Value, IReadOnlyList<string> Documents, bool IsDate = false);
 public record FormRequest(Dictionary<string, string?>? Values);
 public record SignDocumentDto(Guid Id, int Order, string Code, string Title, SignatureMethod Method, string MethodLabel, DocumentSource Source, bool RequiresEmployerSignature,

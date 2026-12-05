@@ -134,6 +134,23 @@ export default function ProcessDetailPage() {
             <Typography variant="h6" component="h2">Personel</Typography>
             {p.handSignatureFileId && <HandSignature processId={p.id} fileId={p.handSignatureFileId} />}
             {p.employerSignatureFileId && <HandSignature processId={p.id} fileId={p.employerSignatureFileId} label="İşveren yetkilisinin imzası" />}
+            {!!p.uploads?.length && (
+              <Box sx={{ my: 1.5 }}>
+                <Typography variant="caption" color="text.secondary">Personelin yüklediği belgeler</Typography>
+                <Stack spacing={0.75} sx={{ mt: 0.5 }}>
+                  {p.uploads.map((u) => (
+                    <Stack key={u.key} direction="row" spacing={1} alignItems="center">
+                      <Typography variant="body2" sx={{ flex: 1 }}>{u.label}</Typography>
+                      {u.fileId
+                        ? <Button size="small" variant="outlined" onClick={() => download(`/processes/${p.id}/files/${u.fileId}`, u.fileName ?? u.key).catch((e) => notify(errText(e), 'error'))}>
+                            İndir ({u.contentType === 'application/pdf' ? 'PDF' : 'fotoğraf'})
+                          </Button>
+                        : <Typography variant="caption" color="text.secondary">Yüklenmedi</Typography>}
+                    </Stack>
+                  ))}
+                </Stack>
+              </Box>
+            )}
             <Stack spacing={0.5} sx={{ mt: 1 }}>
               <Typography variant="body2">Telefon: {p.employee.phoneDisplay}</Typography>
               <Typography variant="body2">T.C. kimlik: {p.employee.nationalIdMasked}</Typography>

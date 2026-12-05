@@ -96,8 +96,10 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
             d.Source == DocumentSource.Pdf ? null : d.RenderedContent, d.ContentHash,
             notes.GetValueOrDefault(d.TemplateId), d.RejectReason)).ToList();
         var form = FormOf(p);
+        var uploads = EmployeeUploads.Required(p) ? await EmployeeUploads.ListAsync(db, p.Id, ct) : [];
+        var formDone = (form.Count == 0 || p.FormFilledAt is not null) && uploads.All(u => u.FileId is not null);
         return new SignOverview(p.Company!.Name, p.Employee!.FullName, p.PackageName, p.Status, p.EmployeeCompletedAt,
-            p.EmployeeCompletedAt is null && docs.All(d => d.EmployeeDone), hasPdf, docs, form, form.Count == 0 || p.FormFilledAt is not null, FormLocked(p));
+            p.EmployeeCompletedAt is null && docs.All(d => d.EmployeeDone), hasPdf, docs, form, formDone, FormLocked(p), uploads);
     }
 
     // ---------- Doldurulacak alanlar ----------
@@ -144,6 +146,8 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
             values[f.Label] = f.Multiline ? v.ReplaceLineEndings("\n") : v;
         }
         if (missing.Count > 0) throw new BadRequestException("Doldurulmamış alanlar: " + string.Join(", ", missing));
+        var missingUploads = await EmployeeUploads.MissingAsync(db, p, ct);
+        if (missingUploads.Count > 0) throw new BadRequestException("Yüklenmemiş belgeler: " + string.Join(", ", missingUploads));
         p.FormValuesJson = System.Text.Json.JsonSerializer.Serialize(values);
         p.FormFilledAt = Now;
         foreach (var d in p.Documents.Where(d => d.SourceContent is not null))
@@ -156,6 +160,38 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
             Details = Text.Clean(string.Join("; ", values.Select(kv => $"{kv.Key}: {kv.Value}")), 2000) });
         await db.SaveChangesAsync(ct);
         return await OverviewAsync(token, session, ct);
+    }
+
+    /// <summary>Zorunlu belgelerden birini yükler; aynı belge yeniden yüklenirse eskisinin yerine geçer.</summary>
+    public async Task<SignOverview> UploadAsync(string token, string? session, string key, UploadedFile file, CancellationToken ct)
+    {
+        var p = await SessionAsync(token, session, false, ct);
+        if (!EmployeeUploads.Required(p)) throw new BadRequestException("Bu evrak setinde belge yükleme istenmiyor.");
+        var item = RequiredUploads.Find(key) ?? throw new NotFoundException("Böyle bir belge istenmiyor.");
+        if (file.Data.Length == 0) throw new BadRequestException("Dosya boş.");
+        if (file.Data.Length > RequiredUploads.MaxBytes) throw new BadRequestException("Dosya en fazla 10 MB olabilir.");
+        var type = RequiredUploads.ContentType(file.Data) ?? throw new BadRequestException("Yalnız fotoğraf (JPEG, PNG) veya PDF yüklenebilir.");
+        var old = await db.ProcessFiles.Where(f => f.ProcessId == p.Id && f.Kind == FileKind.EmployeeUpload).ToListAsync(ct);
+        foreach (var f in old.Where(f => RequiredUploads.KeyOf(f.FileName) == key)) db.ProcessFiles.Remove(f);
+        var ext = type switch { "image/png" => "png", "application/pdf" => "pdf", _ => "jpg" };
+        var hash = Text.Sha256(file.Data);
+        db.ProcessFiles.Add(new ProcessFile
+        {
+            ProcessId = p.Id, Kind = FileKind.EmployeeUpload, FileName = $"{key}-{Slug(p.Employee!.FullName)}.{ext}",
+            ContentType = type, Data = file.Data, Sha256 = hash, CreatedAt = Now,
+        });
+        db.AuditLogs.Add(new AuditLog { CompanyId = p.CompanyId, CreatedAt = Now, Action = "sign.upload", Entity = "SigningProcess", EntityId = p.Id.ToString(), Ip = me.Ip,
+            Details = $"{item.Label}: {file.Data.Length / 1024} KB, SHA-256 {hash[..16]}…" });
+        await db.SaveChangesAsync(ct);
+        return await OverviewAsync(token, session, ct);
+    }
+
+    private static string Slug(string s)
+    {
+        var map = new Dictionary<char, string> { ['ç'] = "c", ['ğ'] = "g", ['ı'] = "i", ['ö'] = "o", ['ş'] = "s", ['ü'] = "u", ['Ç'] = "c", ['Ğ'] = "g", ['İ'] = "i", ['Ö'] = "o", ['Ş'] = "s", ['Ü'] = "u" };
+        var sb = new System.Text.StringBuilder();
+        foreach (var c in s) sb.Append(map.TryGetValue(c, out var r) ? r : char.IsLetterOrDigit(c) && c < 128 ? char.ToLowerInvariant(c).ToString() : "-");
+        return System.Text.RegularExpressions.Regex.Replace(sb.ToString(), "-+", "-").Trim('-');
     }
 
     public async Task<OtpSent> SendDocumentCodeAsync(string token, string? session, Guid docId, CancellationToken ct)
@@ -174,6 +210,7 @@ public class SigningService(IAppDbContext db, ITokenService tokens, OtpService o
         if (d.EmployeeSignedAt is not null) throw new ConflictException("Bu belgeyi zaten onayladınız.");
         if (!req.ReadToEnd) throw new BadRequestException("Onaylamadan önce belgeyi sonuna kadar okuyun.");
         if (d.SourceContent is not null && p.FormFilledAt is null) throw new BadRequestException("Önce belgedeki boş alanları doldurun.");
+        if ((await EmployeeUploads.MissingAsync(db, p, ct)).Count > 0) throw new BadRequestException("Önce istenen belgeleri (sabıka kaydı, kimlik vb.) yükleyin.");
         Guid? otpId = null;
         switch (d.Method)
         {

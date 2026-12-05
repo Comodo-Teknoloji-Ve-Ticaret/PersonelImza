@@ -145,3 +145,26 @@ public static class FormFields
             ? (m.Groups[2].Value == "|uzun" ? v.Trim() : v.Trim().ReplaceLineEndings(" "))
             : "________________");
 }
+
+/// <summary>Bilgi formunun yanında personelden istenen zorunlu belgeler. Hepsi yüklenmeden belgelere geçilemez.</summary>
+public static class RequiredUploads
+{
+    public record Item(string Key, string Label);
+    public static readonly IReadOnlyList<Item> All =
+    [
+        new("sabika", "Sabıka kaydı"),
+        new("nufus", "Nüfus cüzdanı örneği"),
+        new("ikametgah", "İkametgâh belgesi"),
+        new("ehliyet", "Ehliyet"),
+        new("kimlik", "Kimlik kartı"),
+    ];
+    public const int MaxBytes = 10 * 1024 * 1024;
+    public static Item? Find(string? key) => All.FirstOrDefault(i => i.Key == key);
+    /// <summary>Dosya adı "anahtar-..." biçimindedir; anahtar buradan geri okunur.</summary>
+    public static string? KeyOf(string fileName) => All.FirstOrDefault(i => fileName.StartsWith(i.Key + "-", StringComparison.Ordinal))?.Key;
+    public static string? ContentType(byte[] b) =>
+        b.Length > 4 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF ? "image/jpeg"
+        : b.Length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47 ? "image/png"
+        : b.Length > 5 && b[0] == 0x25 && b[1] == 0x50 && b[2] == 0x44 && b[3] == 0x46 && b[4] == 0x2D ? "application/pdf"
+        : null;
+}

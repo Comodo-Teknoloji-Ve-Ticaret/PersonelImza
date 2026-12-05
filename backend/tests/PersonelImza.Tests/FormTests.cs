@@ -62,7 +62,22 @@ public class FormTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.True(form.First(f => S(f!["label"]) == "Sözleşme tarihi")!["isDate"]!.GetValue<bool>());
         var badDate = Values("Düden"); badDate["Sözleşme tarihi"] = "yarın";
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"/api/sign/{token}/form", new { values = badDate })).StatusCode);
+        // Zorunlu belgeler yüklenmeden form kaydedilemez.
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"/api/sign/{token}/form", new { values = Values("Düden") })).StatusCode);
+        async Task<HttpResponseMessage> Upload(string key, byte[] data)
+        {
+            var body = new MultipartFormDataContent { { new ByteArrayContent(data), "file", "belge.png" } };
+            return await c.PostAsync($"/api/sign/{token}/uploads/{key}", body);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await Upload("sabika", "merhaba"u8.ToArray())).StatusCode); // resim/PDF değil
+        Assert.Equal(HttpStatusCode.NotFound, (await Upload("pasaport", TestImages.Png(40, 40))).StatusCode);
+        foreach (var key in new[] { "sabika", "nufus", "ikametgah", "ehliyet", "kimlik", "kimlik" })
+        {
+            var o = await Ok(await Upload(key, TestImages.Png(40, 40)));
+            Assert.False(o["formDone"]!.GetValue<bool>());
+        }
         var saved = await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/form", new { values = Values("Yanlış VD") }));
+        Assert.All(saved["uploads"]!.AsArray(), u => Assert.NotNull(u!["fileId"]));
         saved = await Ok(await c.PostAsJsonAsync($"/api/sign/{token}/form", new { values = Values("Düden") })); // onaydan önce düzeltilebilir
         Assert.True(saved["formDone"]!.GetValue<bool>());
         first = saved["documents"]!.AsArray().First(d => S(d!["code"]) == "FRS-01")!;
@@ -90,5 +105,9 @@ public class FormTests(ApiFactory factory) : IClassFixture<ApiFactory>
             detail = await Ok(await owner.PostAsJsonAsync($"/api/processes/{pid}/documents/{id}/countersign/approve", new { password = "Demo2026!guvenli" }));
         Assert.Equal("Completed", S(detail["status"]));
         Assert.True(detail["hasPdf"]!.GetValue<bool>());
+        var uploads = detail["uploads"]!.AsArray();
+        Assert.Equal(5, uploads.Count);
+        var kimlik = await owner.GetAsync($"/api/processes/{pid}/files/{S(uploads.First(u => S(u!["key"]) == "kimlik")!["fileId"])}");
+        Assert.Equal("image/png", kimlik.Content.Headers.ContentType!.MediaType);
     }
 }

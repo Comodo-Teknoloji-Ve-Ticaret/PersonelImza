@@ -5,7 +5,7 @@ import CancelIcon from '@mui/icons-material/Cancel'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { API_BASE, parseError, request, saveBlob } from '../api/client'
-import type { FormField, OtpSent, SignDoc, SignIntro, SignOverview, SignRequestStatus } from '../api/types'
+import type { EmployeeUpload, FormField, OtpSent, SignDoc, SignIntro, SignOverview, SignRequestStatus } from '../api/types'
 import { DocumentPreview } from '../app/components/DocumentPreview'
 import { PdfViewer } from '../app/components/PdfViewer'
 import { SignaturePad } from './SignaturePad'
@@ -100,7 +100,7 @@ export default function SignPage() {
       {!session && view === 'code' && <CodeForm title="Telefonunuza gelen kod" sentTo={otp?.sentTo} onSubmit={verify} onResend={sendCode} error={error} />}
 
       {session && view === 'form' && overview && (
-        <FormView fields={overview.form} call={call} onBack={overview.formDone ? () => setView('list') : undefined}
+        <FormView fields={overview.form} uploads={overview.uploads ?? []} onUploaded={setOverview} call={call} onBack={overview.formDone ? () => setView('list') : undefined}
           onDone={(o) => { setOverview(o); setView('list'); window.scrollTo(0, 0) }} />
       )}
 
@@ -114,7 +114,7 @@ export default function SignPage() {
               <CheckCircleIcon sx={{ color: colors.seal }} />
               <Box sx={{ flex: 1 }}>
                 <Typography sx={{ fontWeight: 500, fontSize: 15 }}>Bilgileriniz</Typography>
-                <Typography variant="caption" color="text.secondary">{overview.form.length} alan dolduruldu{overview.formLocked ? ' · onaylandığı için kilitli' : ''}</Typography>
+                <Typography variant="caption" color="text.secondary">{overview.form.length} alan dolduruldu{overview.uploads?.length ? ` · ${overview.uploads.length} belge yüklendi` : ''}{overview.formLocked ? ' · onaylandığı için kilitli' : ''}</Typography>
               </Box>
               {!overview.formLocked && <Button size="small" onClick={() => setView('form')}>Düzenle</Button>}
             </Stack>
@@ -178,7 +178,9 @@ export default function SignPage() {
 type Call = <T>(method: string, path: string, body?: unknown) => Promise<T>
 
 /** Belgelerdeki boşluklar: her bilgi bir kez sorulur, geçtiği tüm belgelere yazılır. */
-function FormView({ fields, call, onDone, onBack }: { fields: FormField[]; call: Call; onDone: (o: SignOverview) => void; onBack?: () => void }) {
+function FormView({ fields, uploads, onUploaded, call, onDone, onBack }: {
+  fields: FormField[]; uploads: EmployeeUpload[]; onUploaded: (o: SignOverview) => void; call: Call; onDone: (o: SignOverview) => void; onBack?: () => void
+}) {
   const today = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' })
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.label, f.value ?? (f.isDate ? today : '')])))
   // Tarih alanları gg.aa.yyyy saklanır; telefonda tarih seçici (yyyy-aa-gg) ile girilir.
@@ -188,9 +190,11 @@ function FormView({ fields, call, onDone, onBack }: { fields: FormField[]; call:
   const [busy, setBusy] = useState(false)
   const [touched, setTouched] = useState(false)
   const empty = fields.filter((f) => !values[f.label]?.trim())
+  const missing = uploads.filter((u) => !u.fileId)
   const save = async () => {
     setTouched(true)
     if (empty.length) { setError('Lütfen tüm alanları doldurun.'); return }
+    if (missing.length) { setError('Lütfen istenen belgelerin hepsini yükleyin: ' + missing.map((u) => u.label).join(', ')); return }
     setBusy(true); setError('')
     try { onDone(await call<SignOverview>('POST', '/form', { values })) } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
@@ -213,9 +217,45 @@ function FormView({ fields, call, onDone, onBack }: { fields: FormField[]; call:
             onChange={(e) => setValues((v) => ({ ...v, [f.label]: e.target.value }))} />
         ))}
       </Stack>
+      {uploads.length > 0 && (
+        <>
+          <Typography variant="h2" sx={{ fontSize: 18, pt: 1 }}>İstenen belgeler</Typography>
+          <Typography color="text.secondary" variant="body2">Her belgenin fotoğrafını çekin ya da PDF'ini seçin. Hepsi yüklenmeden devam edemezsiniz.</Typography>
+          <Box sx={{ bgcolor: '#fff', border: `1px solid ${colors.line}`, borderRadius: 2 }}>
+            {uploads.map((u) => <UploadRow key={u.key} item={u} call={call} onUploaded={(o) => { setError(''); onUploaded(o) }} error={touched && !u.fileId} />)}
+          </Box>
+        </>
+      )}
       {error && <Alert severity="error">{error}</Alert>}
       <Button variant="contained" color="secondary" size="large" onClick={save} disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet ve belgelere geç'}</Button>
       {onBack && <Button onClick={onBack}>Vazgeç</Button>}
+    </Stack>
+  )
+}
+
+function UploadRow({ item, call, onUploaded, error }: { item: EmployeeUpload; call: Call; onUploaded: (o: SignOverview) => void; error: boolean }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const pick = async (file: File | undefined) => {
+    if (!file) return
+    if (file.size > 10 * 1024 * 1024) { setErr('Dosya en fazla 10 MB olabilir.'); return }
+    setBusy(true); setErr('')
+    const fd = new FormData(); fd.append('file', file)
+    try { onUploaded(await call<SignOverview>('POST', `/uploads/${item.key}`, fd)) } catch (e) { setErr(errText(e)) } finally { setBusy(false); if (input.current) input.current.value = '' }
+  }
+  const done = !!item.fileId
+  return (
+    <Stack direction="row" spacing={1.5} alignItems="center" sx={{ px: 2, py: 1.5, borderBottom: `1px solid ${colors.line}`, '&:last-child': { borderBottom: 0 } }}>
+      {done ? <CheckCircleIcon sx={{ color: colors.seal }} /> : <RadioButtonUncheckedIcon sx={{ color: error ? 'error.main' : colors.line }} />}
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography sx={{ fontWeight: 500, fontSize: 15 }}>{item.label}</Typography>
+        <Typography variant="caption" color={err || (error && !done) ? 'error' : 'text.secondary'}>
+          {err || (busy ? 'Yükleniyor…' : done ? `Yüklendi · ${item.contentType === 'application/pdf' ? 'PDF' : 'fotoğraf'} · ${Math.max(1, Math.round(item.size / 1024))} KB` : 'Yüklenmedi')}
+        </Typography>
+      </Box>
+      <input ref={input} type="file" accept="image/*,application/pdf" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      <Button size="small" variant={done ? 'text' : 'outlined'} disabled={busy} onClick={() => input.current?.click()}>{done ? 'Değiştir' : 'Yükle'}</Button>
     </Stack>
   )
 }

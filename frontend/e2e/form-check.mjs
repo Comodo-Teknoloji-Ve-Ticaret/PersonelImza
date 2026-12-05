@@ -29,6 +29,16 @@ for (const l of labels) {
   const cur = await page.evaluate((e) => e.value, el)
   if (!cur) await el.type(fill[l] ?? '1')
 }
+await click('Kaydet ve belgelere geç'); await text('istenen belgelerin hepsini yükleyin')
+await page.screenshot({ path: OUT + '/2a-belge-eksik.png', fullPage: true })
+// Zorunlu belgeler: her satırdaki gizli dosya girişine resim verilir.
+const sample = new URL('./ornek-belge.png', import.meta.url).pathname
+const n = (await page.$$('input[type=file]')).length
+for (let i = 0; i < n; i++) {
+  const inputs = await page.$$('input[type=file]')
+  await inputs[i].uploadFile(sample)
+  await page.waitForFunction((k) => document.body.innerText.split('Yüklendi ·').length - 1 >= k, { timeout: 15000 }, i + 1)
+}
 await page.screenshot({ path: OUT + '/2-form-dolu.png', fullPage: true })
 await click('Kaydet ve belgelere geç'); await text('Bilgileriniz')
 await page.screenshot({ path: OUT + '/3-liste.png' })

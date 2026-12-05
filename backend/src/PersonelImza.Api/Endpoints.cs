@@ -178,6 +178,9 @@ public static class Endpoints
             s.SendDocumentCodeAsync(token, Session(h), docId, ct)).RequireRateLimiting("otp");
         sign.MapPost("/form", (string token, FormRequest req, HttpContext h, SigningService s, CancellationToken ct) =>
             s.SaveFormAsync(token, Session(h), req, ct));
+        sign.MapPost("/uploads/{key}", async (string token, string key, HttpRequest http, HttpContext h, SigningService s, CancellationToken ct) =>
+            Results.Ok(await s.UploadAsync(token, Session(h), key, await SingleFileAsync(await ReadFormAsync(http, ct), ct), ct)))
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxUpload));
         sign.MapPost("/documents/{docId:guid}/approve", (string token, Guid docId, ApproveRequest req, HttpContext h, SigningService s, CancellationToken ct) =>
             s.ApproveAsync(token, Session(h), docId, req, ct));
         sign.MapPost("/documents/{docId:guid}/reject", (string token, Guid docId, RejectRequest req, HttpContext h, SigningService s, CancellationToken ct) =>
